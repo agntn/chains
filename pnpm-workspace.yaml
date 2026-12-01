@@ -47,7 +47,7 @@ catalogs:
     typescript: 7.0.2
     wrangler: 4.158.0
     vite: npm:@voidzero-dev/vite-plus-core@1.5.0
-    vite-plus: 1.5.0
+    vite-plus: 1.5.1
   # Docus parses through @typescript-eslint, which wants a JS API TypeScript 7 no longer has.
   nuxt:
     typescript: 5.9.3
