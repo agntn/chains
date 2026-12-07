@@ -40,7 +40,7 @@ catalogs:
     "@oh-my-pi/pi-coding-agent": 18.4.12
     "@types/node": 26.6.11
     "@vueuse/core": 15.0.0
-    ai: 7.0.184
+    ai: 7.0.189
     obuild: 0.4.45
     rolldown: 1.3.4
     shiki: 4.6.0
