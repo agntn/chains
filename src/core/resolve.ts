@@ -1,5 +1,6 @@
+import { type DecodedAddress, writeAddress } from "./address.ts";
 import type { Chain } from "./chain.ts";
-import { UnsupportedChainError } from "./errors.ts";
+import { ChainsError, UnsupportedChainError } from "./errors.ts";
 import type { ChainKey } from "./types.ts";
 import { chains, create } from "./registry.ts";
 /**
@@ -86,4 +87,17 @@ export function getChain(input?: string): Chain {
     keyByName(alias);
   if (!key) throw new UnsupportedChainError(input);
   return create(key);
+}
+
+/**
+ * Writes a legacy P2PKH or P2SH address from its HASH160.
+ * @param {string} chain - Chain name, key or alias.
+ * @param {DecodedAddress} address - Script kind and 40 hex digits in `payload`.
+ * @returns {string} A Base58Check address.
+ * @throws {ChainsError} For unsupported formats or incompatible payloads.
+ */
+export function encodeAddress(chain: string, address: DecodedAddress): string {
+  const target: Chain & { [writeAddress]?(input: DecodedAddress): string } = getChain(chain);
+  if (!target[writeAddress]) throw new ChainsError(`Cannot encode addresses on ${target.key}`);
+  return target[writeAddress](address);
 }

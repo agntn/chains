@@ -119,8 +119,17 @@ Every command but `resolve` prints the exact text the agent tool hands a model, 
 
 ## 🧠 Library
 
+Already have the HASH160? Skip the trip through `decodeAddress`. `encodeAddress("btc", { kind: "p2pkh", payload })` takes 40 hex digits. Bitcoin, Bitcoin Gold, Dash, Dogecoin, Litecoin and Pepecoin also take `p2sh`. Bitcoin SV sticks to `p2pkh`.
+
 ```ts
-import { create, getChain, identify, InvalidAddressError, metadata } from "@agntn/chains";
+import {
+  create,
+  encodeAddress,
+  getChain,
+  identify,
+  InvalidAddressError,
+  metadata,
+} from "@agntn/chains";
 
 const polygon = getChain("matic");
 polygon.key; // "polygon"
@@ -129,8 +138,9 @@ polygon.caip2; // "eip155:137"
 
 getChain("btc").assertAddress("bc1qjvm9jkrjw9uvsn8905dwa6eau0guyc9laau03a"); // returns it
 getChain("eth").assertTxid("0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060"); // the first mainnet transaction, returned too
-getChain("btc").decodeAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2");
+const decoded = getChain("btc").decodeAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2");
 // { kind: "p2pkh", payload: "77bff20c60e522dfaa3350c39b030a5d004e839a", hash: "hash160" }
+encodeAddress("btc", decoded); // Back to 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2
 
 try {
   getChain("btc").assertAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3");

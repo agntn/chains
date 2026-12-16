@@ -1,4 +1,10 @@
-import { legacyAddress, legacyLayout, settle } from "../core/address.ts";
+import {
+  encodeLegacy,
+  legacyAddress,
+  legacyLayout,
+  settle,
+  writeAddress,
+} from "../core/address.ts";
 import type { DecodedAddress, LegacyVersions } from "../core/address.ts";
 import { base58CheckFault } from "../core/base58check.ts";
 import { UTXO } from "../core/chain.ts";
@@ -33,6 +39,10 @@ export class Pepecoin extends UTXO {
     const fault = base58CheckFault(address, 34, legacyLayout(VERSIONS));
     if (fault) throw new InvalidAddressError(this.key, address, fault);
     return address;
+  }
+
+  [writeAddress](address: DecodedAddress): string {
+    return encodeLegacy(address, VERSIONS);
   }
 
   /**

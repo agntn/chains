@@ -1,3 +1,5 @@
+import { base58 } from "@agntn/encodings/base58";
+import { hex } from "@agntn/encodings/hex";
 import { decodeBase58Check } from "./base58check.ts";
 import type { Base58CheckLayout } from "./base58check.ts";
 import type { Chain } from "./chain.ts";
@@ -50,6 +52,39 @@ export interface DecodedAddress {
 
 /** Base58Check version bytes a chain pays to, in the order its reason names them. */
 export type LegacyVersions = readonly (readonly [number, "p2pkh" | "p2sh"])[];
+
+/** A custom chain may already have its own encodeAddress method. */
+export const writeAddress = Symbol("writeAddress");
+
+function isLegacyHash({ hash, tokens, version, signature, credential }: DecodedAddress): boolean {
+  return (
+    (hash === undefined || hash === "hash160") &&
+    tokens === undefined &&
+    version === undefined &&
+    signature === undefined &&
+    credential === undefined
+  );
+}
+
+/**
+ * Legacy addresses have no room for flags or witness versions.
+ * @param {DecodedAddress} address - Script kind and HASH160.
+ * @param {LegacyVersions} versions - The decoder's version table.
+ * @returns {string} A Base58Check address.
+ */
+export function encodeLegacy(address: DecodedAddress, versions: LegacyVersions): string {
+  const { kind, payload } = address;
+  const entry = versions.find(([, candidate]) => candidate === kind);
+  if (!entry) throw new ChainsError(`Unsupported legacy address kind: ${JSON.stringify(kind)}`);
+  if (typeof payload !== "string" || !/^[0-9a-f]{40}$/i.test(payload)) {
+    throw new ChainsError(`${kind} needs a 20-byte HASH160 in hex`);
+  }
+  if (!isLegacyHash(address)) {
+    throw new ChainsError(`Legacy ${kind} takes only a HASH160`);
+  }
+  const prefix = entry[0].toString(16).padStart(2, "0");
+  return base58.encode(hex.decode(prefix + payload), { check: true });
+}
 
 /**
  * Bytes as lowercase hex, without leaning on `Uint8Array.prototype.toHex` that Node 24 lacks.
