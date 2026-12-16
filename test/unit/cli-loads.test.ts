@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -180,6 +182,29 @@ describe("chains usage paths", () => {
     expect(packagesOf(run.loaded)).toContain("@modelcontextprotocol/server");
     expect(run.loaded).toContain(sourceServer);
     expect(run.loaded).not.toContain(server);
+  });
+
+  it("chains mcp accepts a 2026 subscription after a roots notification without metadata", async () => {
+    const transport = new StdioClientTransport({ command: process.execPath, args: [bin, "mcp"] });
+    const client = new Client(
+      { name: "chains-test", version: "1.0.0" },
+      { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+    );
+    try {
+      await client.connect(transport);
+      await client.discover();
+      await transport.send({
+        jsonrpc: "2.0",
+        method: "notifications/roots/list_changed",
+        params: {},
+      });
+      const subscription = await client.listen({ toolsListChanged: true });
+      await subscription.close();
+      const { tools } = await client.listTools();
+      expect(tools).toContainEqual(expect.objectContaining({ name: "chains_lookup" }));
+    } finally {
+      await client.close();
+    }
   });
 
   it("chains mcp keeps the bundle under CHAINS_DIST=1", () => {
