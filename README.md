@@ -155,7 +155,15 @@ create("bitcoin").decimals; // 8
 metadata("decred").symbol; // "DCR", read from a table, no Decred class behind it
 ```
 
-Most of the API is right there. `create(key)` wants the canonical key. `getChain(whatever)` takes any spelling and defaults to Ethereum. `chains()` lists the keys, `register(Yours)` adds one. `assertAddress` is a format check and nothing more. It doesn't know if the address exists. `decodeAddress` runs the same check, then tells you what the address pays to. The HASH160 you'd dig out with a second library is already in there. On an EVM chain it's plain `account`, nothing more inside. `assertTxid` is the same thing for a transaction id, on every chain that ships. A custom chain that skips it throws `TxidValidationUnsupportedError`, and `validatesTxid` tells you before you ask. Errors are one family under `ChainsError`, seven of them. More: [Registry](https://chains.agntn.dev/guide/registry), [Address validation](https://chains.agntn.dev/guide/validation), [Identify](https://chains.agntn.dev/guide/identify), [Metadata](https://chains.agntn.dev/guide/metadata).
+`create(key)` wants the canonical key. `getChain(whatever)` takes any spelling and defaults to Ethereum. `chains()` lists the keys, `register(Yours)` adds one.
+
+`assertAddress` checks the format. It doesn't know if the address exists. `decodeAddress` runs the same check, then tells you what the address pays to. On an EVM chain it's plain `account`, nothing more inside.
+
+`assertTxid` checks a transaction id on every chain that ships. A custom chain that skips it throws `TxidValidationUnsupportedError`, and `validatesTxid` tells you before you ask.
+
+All errors extend `ChainsError`. `AddressEncodingUnsupportedError` means the chain has no address writer. A different hash won't help.
+
+More: [Registry](https://chains.agntn.dev/guide/registry), [Address validation](https://chains.agntn.dev/guide/validation), [Identify](https://chains.agntn.dev/guide/identify), [Metadata](https://chains.agntn.dev/guide/metadata).
 
 Need a name or symbol for a label? Reach for `metadata` when you don't need a chain instance. It's a good way to keep the bundle small. `create` can return any chain, so every class comes along for the ride.
 

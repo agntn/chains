@@ -83,6 +83,17 @@ export class AddressDecodingUnsupportedError extends ChainsError {
   }
 }
 
+/** No address writer on this chain, regardless of payload. */
+export class AddressEncodingUnsupportedError extends ChainsError {
+  readonly chain: ChainKey;
+
+  constructor(chain: ChainKey) {
+    super(`Address encoding is not supported for ${chain}`);
+    this.name = "AddressEncodingUnsupportedError";
+    this.chain = chain;
+  }
+}
+
 /** A transaction id failed its chain's format check. */
 export class InvalidTxidError extends ChainsError {
   readonly chain: ChainKey;

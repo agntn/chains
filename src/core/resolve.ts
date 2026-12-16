@@ -1,6 +1,6 @@
 import { type DecodedAddress, writeAddress } from "./address.ts";
 import type { Chain } from "./chain.ts";
-import { ChainsError, UnsupportedChainError } from "./errors.ts";
+import { AddressEncodingUnsupportedError, UnsupportedChainError } from "./errors.ts";
 import type { ChainKey } from "./types.ts";
 import { chains, create } from "./registry.ts";
 /**
@@ -94,10 +94,11 @@ export function getChain(input?: string): Chain {
  * @param {string} chain - Chain name, key or alias.
  * @param {DecodedAddress} address - Script kind and 40 hex digits in `payload`.
  * @returns {string} A Base58Check address.
+ * @throws {AddressEncodingUnsupportedError} When the chain has no writer.
  * @throws {ChainsError} For unsupported formats or incompatible payloads.
  */
 export function encodeAddress(chain: string, address: DecodedAddress): string {
   const target: Chain & { [writeAddress]?(input: DecodedAddress): string } = getChain(chain);
-  if (!target[writeAddress]) throw new ChainsError(`Cannot encode addresses on ${target.key}`);
+  if (!target[writeAddress]) throw new AddressEncodingUnsupportedError(target.key);
   return target[writeAddress](address);
 }

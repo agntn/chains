@@ -8,6 +8,7 @@ export {
   InvalidAddressError,
   AddressValidationUnsupportedError,
   AddressDecodingUnsupportedError,
+  AddressEncodingUnsupportedError,
   InvalidTxidError,
   TxidValidationUnsupportedError,
 } from "./core/errors.ts";

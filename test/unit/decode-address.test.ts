@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   AddressDecodingUnsupportedError,
+  AddressEncodingUnsupportedError,
   type AddressKind,
   AddressValidationUnsupportedError,
   Chain,
@@ -310,7 +311,15 @@ describe("encodeAddress", () => {
     expect(() => encodeAddress("btc", { ...input, signature: "ed25519" })).toThrow(ChainsError);
     expect(() => encodeAddress("btc", { ...input, credential: "key" })).toThrow(ChainsError);
     expect(() => encodeAddress("btc", { ...input, kind: "p2wpkh" })).toThrow(ChainsError);
-    expect(() => encodeAddress("eth", input)).toThrow(ChainsError);
+  });
+
+  it("distinguishes a missing writer from a bad payload", () => {
+    const encode = () => encodeAddress("eth", { kind: "account" });
+    expect(encode).toThrow(AddressEncodingUnsupportedError);
+    expect(encode).toThrow(expect.objectContaining({ chain: "ethereum" }));
+    expect(() => encodeAddress("btc", { kind: "p2pkh" })).not.toThrow(
+      AddressEncodingUnsupportedError,
+    );
   });
 });
 
