@@ -105,6 +105,18 @@ const METADATA: Readonly<Record<ChainKey, ChainMetadata>> = {
     decimals: 6,
     explorer: "https://www.mintscan.io/cosmos",
   },
+  osmosis: {
+    name: "Osmosis",
+    symbol: "OSMO",
+    decimals: 6,
+    explorer: "https://www.mintscan.io/osmosis",
+  },
+  celestia: {
+    name: "Celestia",
+    symbol: "TIA",
+    decimals: 6,
+    explorer: "https://www.mintscan.io/celestia",
+  },
 };
 
 /**

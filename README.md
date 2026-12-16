@@ -15,7 +15,7 @@ Docs, one page per chain and a playground are at [chains.agntn.dev](https://chai
 
 ## ✨ Features
 
-- 🧬 **One abstract `Chain`, a class per chain.** Each chain carries its own facts. `EVM` and `Move` hold what a family shares.
+- 🧬 **One abstract `Chain`, a class per chain.** Each chain carries its own facts. `EVM`, `Move` and `CosmosSDK` hold what a family shares.
 - 🏷️ **Aliases people actually type.** `matic`, `btc`, `arb`, `ripple`. Display names work too, so `BNB Chain` comes back as `bsc`.
 - 🔍 **Validators that decode.** Base58Check, Bech32, CashAddr, CIP-19, whatever the chain uses. Checksums get checked.
 - 🧩 **Addresses read back.** The validator decodes anyway, so `decodeAddress` hands you what it found: `p2wpkh` and the 20-byte hash, not just a yes.
@@ -41,7 +41,7 @@ Node.js 26 or newer.
 npx @agntn/chains info matic
 ```
 
-```
+```text
 Polygon PoS (polygon)
 symbol: POL
 decimals: 18
@@ -61,8 +61,8 @@ Now an address you found in a log:
 chains identify 0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984
 ```
 
-```
-"0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" matches 14 of 39 checked chains.
+```text
+"0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" matches 14 of 41 checked chains.
 evm (14): ethereum, base, arbitrum, optimism, polygon, bsc, avalanche, fantom, gnosis, linea, zksync, scroll, berachain, arc
 A format match narrows the family; it does not prove the address is used on any of these chains.
 ```
@@ -73,8 +73,8 @@ Fourteen. Not helpful? It's the honest answer. Every EVM chain uses the same 20 
 chains identify bc1qjvm9jkrjw9uvsn8905dwa6eau0guyc9laau03a
 ```
 
-```
-"bc1qjvm9jkrjw9uvsn8905dwa6eau0guyc9laau03a" matches 1 of 39 checked chains.
+```text
+"bc1qjvm9jkrjw9uvsn8905dwa6eau0guyc9laau03a" matches 1 of 41 checked chains.
 utxo (1): bitcoin
 A format match narrows the family; it does not prove the address is used on any of these chains.
 ```
@@ -85,7 +85,7 @@ One. Now a typo. This is the Bitcoin wiki's example address with the last charac
 chains validate btc 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3
 ```
 
-```
+```text
 Invalid Bitcoin (bitcoin) address: "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3" - the Base58Check checksum does not hold, so a character is wrong
 ```
 
@@ -166,7 +166,7 @@ Need a name or symbol for a label? Reach for `metadata` when you don't need a ch
 | `monero`  | monero                                                                                                             | Block base58, the network byte, the 69 or 77 byte envelope and the Keccak checksum                                                                                                                                                                    |
 | `near`    | near                                                                                                               | NEAR's account ID grammar, `alice.near` or an implicit hex key. No checksum exists, so there's none to verify                                                                                                                                         |
 | `waves`   | waves                                                                                                              | Base58, the 26-byte address envelope, mainnet byte and checksum                                                                                                                                                                                       |
-| `cosmos`  | cosmos                                                                                                             | Bech32 under `cosmos` with the checksum, 20 or 32 bytes                                                                                                                                                                                               |
+| `cosmos`  | cosmos, osmosis, celestia                                                                                          | Bech32 under `cosmos`, `osmo` or `celestia` with the checksum, 20 or 32 bytes                                                                                                                                                                         |
 
 Transaction ids get the same care: hex, base58 or base64, whatever the chain's node writes, and the [validation guide](https://chains.agntn.dev/guide/validation#transaction-ids) has the table. Testnet addresses are refused wherever the format can tell. Each chain's page says which checksum is verified and which is left alone: [Chains](https://chains.agntn.dev/chains).
 

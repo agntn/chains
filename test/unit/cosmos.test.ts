@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import { InvalidAddressError, InvalidTxidError, create, identify } from "../../src/index.ts";
+import {
+  Celestia,
+  CosmosSDK,
+  InvalidAddressError,
+  InvalidTxidError,
+  Osmosis,
+  create,
+  getChain,
+  identify,
+} from "../../src/index.ts";
 import { validateChainAddress, validateChainTxid } from "../../src/tool-operations.ts";
 
 /* The BIP39 test words abandon…about at m/44'/118'/0'/0/0, derived by @agntn/keys. */
@@ -18,6 +27,45 @@ const contract = "cosmos1cp28gxjul0eht3axzdd5npxq7zqzy07r9y36rnsdf3r4s2g6d8hszw5
 const validator = "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee";
 
 const cosmos = create("cosmos");
+
+describe("Cosmos SDK accounts", () => {
+  it.each([
+    {
+      key: "osmosis",
+      symbol: "OSMO",
+      chainClass: Osmosis,
+      caip2: "cosmos:osmosis-1",
+      account: "osmo1f7qvypfaee56km5rp8lvay4f0saq9xn4mz2srn",
+      long: "osmo1cp28gxjul0eht3axzdd5npxq7zqzy07r9y36rnsdf3r4s2g6d8hshnvwxk",
+    },
+    {
+      key: "celestia",
+      symbol: "TIA",
+      chainClass: Celestia,
+      caip2: "cosmos:celestia",
+      account: "celestia1f7qvypfaee56km5rp8lvay4f0saq9xn4zngs0v",
+      long: "celestia1cp28gxjul0eht3axzdd5npxq7zqzy07r9y36rnsdf3r4s2g6d8hs4azv5m",
+    },
+  ])(
+    "recognizes $key by prefix and checksum",
+    ({ key, symbol, chainClass, caip2, account, long }) => {
+      const chain = getChain(symbol);
+      expect(chain).toBeInstanceOf(chainClass);
+      expect(chain).toBeInstanceOf(CosmosSDK);
+      expect(chain).toMatchObject({ key, symbol, type: "cosmos", caip2, bip44: 118 });
+      for (const address of [account, long, account.toUpperCase()]) {
+        expect(chain.decodeAddress(address)).toEqual({ kind: "account" });
+        expect(identify(address).matches.map((match) => match.key)).toEqual([key]);
+      }
+      expect(() => chain.assertAddress(sender)).toThrow(InvalidAddressError);
+      const swapped = account.slice(0, -6) + sender.slice(-6);
+      expect(identify(swapped).matches).toEqual([]);
+      expect(validateChainAddress(key, swapped).content[0]?.text).toContain("Bech32 checksum");
+      expect(validateChainTxid(symbol, "ab".repeat(32)).details.valid).toBe(true);
+      expect(() => chain.assertTxid("0x" + "ab".repeat(32))).toThrow(InvalidTxidError);
+    },
+  );
+});
 
 describe("Cosmos Hub address validation", () => {
   it("accepts key, module and contract accounts, in one case either way", () => {

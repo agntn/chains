@@ -98,6 +98,8 @@ describe("chain registry", () => {
       "near",
       "waves",
       "cosmos",
+      "osmosis",
+      "celestia",
     ]);
     expect(has("ethereum")).toBe(true);
   });

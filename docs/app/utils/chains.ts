@@ -130,6 +130,16 @@ const PRESENTATION: Record<ChainKey, { icon: string; alias: string; sample: stri
     alias: "atom",
     sample: "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4",
   },
+  osmosis: {
+    icon: "i-token-osmo",
+    alias: "osmo",
+    sample: "osmo1f7qvypfaee56km5rp8lvay4f0saq9xn4mz2srn",
+  },
+  celestia: {
+    icon: "i-token-tia",
+    alias: "tia",
+    sample: "celestia1f7qvypfaee56km5rp8lvay4f0saq9xn4zngs0v",
+  },
 };
 
 export interface ChainEntry {

@@ -38,7 +38,9 @@ export type ChainKey =
   | "zcash"
   | "near"
   | "waves"
-  | "cosmos";
+  | "cosmos"
+  | "osmosis"
+  | "celestia";
 export type ChainType =
   | "evm"
   | "utxo"
