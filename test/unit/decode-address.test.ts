@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   AddressDecodingUnsupportedError,
+  AddressEncodingUnsupportedError,
   type AddressKind,
   AddressValidationUnsupportedError,
   Chain,
+  ChainsError,
   InvalidAddressError,
   UTXO,
   chains,
   create,
+  encodeAddress,
   getChain,
   register,
   type ChainKey,
@@ -260,6 +263,65 @@ class Opaque extends UTXO {
     return address;
   }
 }
+
+describe("encodeAddress", () => {
+  it.each([
+    ["btc", { kind: "p2pkh", payload: "00".repeat(20) }, "1111111111111111111114oLvT2"],
+    ["bitcoin", { kind: "p2sh", payload: NESTED_ONE }, "3JvL6Ymt8MVWiCNHC7oWU6nLeHNJKLZGLN"],
+    ["litecoin", { kind: "p2sh", payload: NESTED_ONE }, "MR8UQSBr5ULwWheBHznrHk2jxyxkHQu8vB"],
+    ["dogecoin", { kind: "p2pkh", payload: KEY_ONE }, "DFpN6QqFfUm3gKNaxN6tNcab1FArL9cZLE"],
+    [
+      "dash",
+      { kind: "p2pkh", payload: KEY_ONE.toUpperCase() },
+      "XmN7PQYWKn5MJFna5fRYgP6mxT2F7xpekE",
+    ],
+  ] as const)("writes %s %j", (chain, address, expected) => {
+    expect(encodeAddress(chain, address)).toBe(expected);
+  });
+
+  it.each(["bitcoin", "bitcoingold", "bitcoinsv", "dash", "dogecoin", "litecoin", "pepecoin"])(
+    "round-trips every legacy version on %s",
+    (name) => {
+      const chain = getChain(name);
+      for (const kind of ["p2pkh", "p2sh"] as const) {
+        const input = { kind, payload: KEY_ONE, hash: "hash160" } as const;
+        if (name === "bitcoinsv" && kind === "p2sh") {
+          expect(() => encodeAddress(name, input)).toThrow(ChainsError);
+        } else {
+          expect(chain.decodeAddress(encodeAddress(name, input))).toEqual(input);
+        }
+      }
+    },
+  );
+
+  it.each([undefined, "", "00".repeat(19), "00".repeat(21), `zz${KEY_ONE.slice(2)}`])(
+    "rejects a malformed HASH160: %s",
+    (payload) => {
+      expect(() => encodeAddress("btc", { kind: "p2pkh", payload })).toThrow(/20-byte/);
+    },
+  );
+
+  it("does not discard another format's metadata", () => {
+    const input = { kind: "p2pkh", payload: KEY_ONE } as const;
+    expect(() => encodeAddress("btc", { ...input, tokens: true })).toThrow(ChainsError);
+    expect(() => encodeAddress("btc", { ...input, hash: "ripemd160-blake256" })).toThrow(
+      ChainsError,
+    );
+    expect(() => encodeAddress("btc", { ...input, version: 0 })).toThrow(ChainsError);
+    expect(() => encodeAddress("btc", { ...input, signature: "ed25519" })).toThrow(ChainsError);
+    expect(() => encodeAddress("btc", { ...input, credential: "key" })).toThrow(ChainsError);
+    expect(() => encodeAddress("btc", { ...input, kind: "p2wpkh" })).toThrow(ChainsError);
+  });
+
+  it("distinguishes a missing writer from a bad payload", () => {
+    const encode = () => encodeAddress("eth", { kind: "account" });
+    expect(encode).toThrow(AddressEncodingUnsupportedError);
+    expect(encode).toThrow(expect.objectContaining({ chain: "ethereum" }));
+    expect(() => encodeAddress("btc", { kind: "p2pkh" })).not.toThrow(
+      AddressEncodingUnsupportedError,
+    );
+  });
+});
 
 describe("decodeAddress", () => {
   it.each(vectors)("reads %s %s", (chain, address, expected) => {

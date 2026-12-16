@@ -1,5 +1,12 @@
 import { fromWordsUnsafe } from "@agntn/encodings/bech32";
-import { legacyAddress, legacyLayout, settle, toHex } from "../core/address.ts";
+import {
+  encodeLegacy,
+  legacyAddress,
+  legacyLayout,
+  settle,
+  toHex,
+  writeAddress,
+} from "../core/address.ts";
 import type { DecodedAddress, LegacyVersions } from "../core/address.ts";
 import { base58CheckFault } from "../core/base58check.ts";
 import { checkedWords, readBech32Digits } from "../core/bech32.ts";
@@ -75,6 +82,10 @@ export class Litecoin extends UTXO {
     else if (fault && segwitShaped(address, "ltc")) fault = segwitFault(address, "ltc");
     if (fault) throw new InvalidAddressError(this.key, address, fault);
     return address;
+  }
+
+  [writeAddress](address: DecodedAddress): string {
+    return encodeLegacy(address, VERSIONS);
   }
 
   /**

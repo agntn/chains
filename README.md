@@ -119,8 +119,17 @@ Every command but `resolve` prints the exact text the agent tool hands a model, 
 
 ## 🧠 Library
 
+Already have the HASH160? Skip the trip through `decodeAddress`. `encodeAddress("btc", { kind: "p2pkh", payload })` takes 40 hex digits. Bitcoin, Bitcoin Gold, Dash, Dogecoin, Litecoin and Pepecoin also take `p2sh`. Bitcoin SV sticks to `p2pkh`.
+
 ```ts
-import { create, getChain, identify, InvalidAddressError, metadata } from "@agntn/chains";
+import {
+  create,
+  encodeAddress,
+  getChain,
+  identify,
+  InvalidAddressError,
+  metadata,
+} from "@agntn/chains";
 
 const polygon = getChain("matic");
 polygon.key; // "polygon"
@@ -129,8 +138,9 @@ polygon.caip2; // "eip155:137"
 
 getChain("btc").assertAddress("bc1qjvm9jkrjw9uvsn8905dwa6eau0guyc9laau03a"); // returns it
 getChain("eth").assertTxid("0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060"); // the first mainnet transaction, returned too
-getChain("btc").decodeAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2");
+const decoded = getChain("btc").decodeAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2");
 // { kind: "p2pkh", payload: "77bff20c60e522dfaa3350c39b030a5d004e839a", hash: "hash160" }
+encodeAddress("btc", decoded); // Back to 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2
 
 try {
   getChain("btc").assertAddress("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3");
@@ -145,7 +155,15 @@ create("bitcoin").decimals; // 8
 metadata("decred").symbol; // "DCR", read from a table, no Decred class behind it
 ```
 
-Most of the API is right there. `create(key)` wants the canonical key. `getChain(whatever)` takes any spelling and defaults to Ethereum. `chains()` lists the keys, `register(Yours)` adds one. `assertAddress` is a format check and nothing more. It doesn't know if the address exists. `decodeAddress` runs the same check, then tells you what the address pays to. The HASH160 you'd dig out with a second library is already in there. On an EVM chain it's plain `account`, nothing more inside. `assertTxid` is the same thing for a transaction id, on every chain that ships. A custom chain that skips it throws `TxidValidationUnsupportedError`, and `validatesTxid` tells you before you ask. Errors are one family under `ChainsError`, seven of them. More: [Registry](https://chains.agntn.dev/guide/registry), [Address validation](https://chains.agntn.dev/guide/validation), [Identify](https://chains.agntn.dev/guide/identify), [Metadata](https://chains.agntn.dev/guide/metadata).
+`create(key)` wants the canonical key. `getChain(whatever)` takes any spelling and defaults to Ethereum. `chains()` lists the keys, `register(Yours)` adds one.
+
+`assertAddress` checks the format. It doesn't know if the address exists. `decodeAddress` runs the same check, then tells you what the address pays to. On an EVM chain it's plain `account`, nothing more inside.
+
+`assertTxid` checks a transaction id on every chain that ships. A custom chain that skips it throws `TxidValidationUnsupportedError`, and `validatesTxid` tells you before you ask.
+
+All errors extend `ChainsError`. `AddressEncodingUnsupportedError` means the chain has no address writer. A different hash won't help.
+
+More: [Registry](https://chains.agntn.dev/guide/registry), [Address validation](https://chains.agntn.dev/guide/validation), [Identify](https://chains.agntn.dev/guide/identify), [Metadata](https://chains.agntn.dev/guide/metadata).
 
 Need a name or symbol for a label? Reach for `metadata` when you don't need a chain instance. It's a good way to keep the bundle small. `create` can return any chain, so every class comes along for the ride.
 

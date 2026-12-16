@@ -13,6 +13,7 @@ const libraryEntries = [
   "@agntn/encodings/base58",
   "@agntn/encodings/base64",
   "@agntn/encodings/bech32",
+  "@agntn/encodings/hex",
   "@agntn/hashes/blake256",
   "@agntn/hashes/blake2b",
   "@agntn/hashes/crc",

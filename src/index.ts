@@ -8,13 +8,14 @@ export {
   InvalidAddressError,
   AddressValidationUnsupportedError,
   AddressDecodingUnsupportedError,
+  AddressEncodingUnsupportedError,
   InvalidTxidError,
   TxidValidationUnsupportedError,
 } from "./core/errors.ts";
 export type { AddressHash, AddressKind, AddressSignature, DecodedAddress } from "./core/address.ts";
 export type { ChainInfo, ChainKey, ChainType, PowAlgorithm } from "./core/types.ts";
 export { register, create, chains, has } from "./core/registry.ts";
-export { getChain } from "./core/resolve.ts";
+export { encodeAddress, getChain } from "./core/resolve.ts";
 export { metadata } from "./core/metadata.ts";
 export type { ChainMetadata } from "./core/metadata.ts";
 export { identify } from "./core/identify.ts";
