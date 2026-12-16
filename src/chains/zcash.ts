@@ -137,20 +137,17 @@ function validUnifiedAddress(address: string): boolean {
   return ordered && shielded;
 }
 
+const SAPLING = { hrp: "zs", variant: "bech32", length: 43 } as const;
+const TEX = { hrp: "tex", variant: "bech32m", length: 20 } as const;
+
 /**
- * Reads a Bech32 or Bech32m address under a fixed prefix whose payload has a fixed length.
+ * Sapling and TEX don't share a checksum.
  * @param {string} address - Candidate address.
- * @param {string} hrp - Human-readable part.
- * @param {"bech32" | "bech32m"} variant - Checksum the address has to carry.
- * @param {number} length - Payload bytes.
- * @returns {Uint8Array | undefined} The payload, or undefined unless the checksum holds and the length fits.
+ * @param format - Prefix, checksum and payload size.
+ * @returns {Uint8Array | undefined} Payload if all three match.
  */
-function fixedBech32(
-  address: string,
-  hrp: string,
-  variant: "bech32" | "bech32m",
-  length: number,
-): Uint8Array | undefined {
+function fixedBech32(address: string, format: typeof SAPLING | typeof TEX): Uint8Array | undefined {
+  const { hrp, variant, length } = format;
   if (bech32Digits(address, hrp, Math.ceil((length * 8) / 5) + 6) === undefined) return undefined;
   const words = checkedWords(address, variant);
   const bytes = words && fromWordsUnsafe(words);
@@ -181,9 +178,9 @@ function transparentAddress(address: string): DecodedAddress | undefined {
  * @returns {DecodedAddress | undefined} The kind and payload, or undefined when no form holds.
  */
 function zcashAddress(address: string): DecodedAddress | undefined {
-  const sapling = fixedBech32(address, "zs", "bech32", 43);
+  const sapling = fixedBech32(address, SAPLING);
   if (sapling) return { kind: "sapling", payload: toHex(sapling) };
-  const tex = fixedBech32(address, "tex", "bech32m", 20);
+  const tex = fixedBech32(address, TEX);
   if (tex) return { kind: "tex", payload: toHex(tex), hash: "hash160" };
   return (
     transparentAddress(address) ?? (validUnifiedAddress(address) ? { kind: "unified" } : undefined)
