@@ -25,6 +25,16 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
+describe("chains list", () => {
+  it.each(["--type", "--family"])("filters by %s just like a positional family", async (flag) => {
+    const positional = await run("list", "utxo");
+
+    expect(positional.stdout).toContain("Bitcoin");
+    expect(positional.stdout).not.toContain("Ethereum");
+    await expect(run("list", flag, "utxo")).resolves.toEqual(positional);
+  });
+});
+
 describe("CLI output escaping", () => {
   it("quotes a rejected address instead of letting it write its own line", async () => {
     const address = `1BadAddress\n${ESCAPE}[32m Valid Bitcoin address`;

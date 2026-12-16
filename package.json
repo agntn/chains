@@ -85,7 +85,7 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.29.0",
   "omp": {
     "extensions": [
       "./extensions/omp/chains.ts"
