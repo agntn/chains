@@ -24,7 +24,6 @@ function loadTools(): Promise<typeof ChainTools> {
  * @returns {Promise<void>} Resolves once every tool is registered.
  */
 export default async function chainsOmpExtension(pi: ExtensionAPI): Promise<void> {
-  const { Text } = pi.pi;
   const { chainTools } = await loadTools();
-  registerOmpTools(pi, chainTools, { Text });
+  registerOmpTools(pi, chainTools);
 }

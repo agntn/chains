@@ -33,7 +33,6 @@ async function toolsOf(
   await extension({
     registerTool: (tool: Readonly<RegisteredTool>) => tools.set(tool.name, tool),
     typebox: { Type: { Unsafe: (schema: unknown) => schema } },
-    pi: { Text: class {} },
   } as never);
   return tools;
 }
