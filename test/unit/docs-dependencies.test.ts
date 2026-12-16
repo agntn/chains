@@ -1,6 +1,7 @@
-import { globSync, readFileSync } from "node:fs";
+import { globSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire, findPackageJSON } from "node:module";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 
 const docsDir = fileURLToPath(new URL("../../docs/", import.meta.url));
 
@@ -84,6 +85,15 @@ describe("the library's runtime packages", () => {
 });
 
 describe("docs dependencies", () => {
+  it.each(["@nuxt/content", "@nuxt/ui"])("shares one copy of %s with Docus", (name) => {
+    const site = `${docsDir}package.json`;
+    const layer = createRequire(site).resolve("docus");
+    const fromSite = findPackageJSON(name, site);
+    const fromLayer = findPackageJSON(name, layer);
+    assert(fromSite && fromLayer);
+    expect(realpathSync(fromSite)).toBe(realpathSync(fromLayer));
+  });
+
   it("declares every package the site imports, since the workspace hoists nothing", () => {
     const manifest = JSON.parse(readFileSync(`${docsDir}package.json`, "utf8")) as {
       readonly dependencies?: Readonly<Record<string, string>>;
