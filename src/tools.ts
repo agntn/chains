@@ -162,6 +162,7 @@ export const listTool = defineTool({
     command: "list",
     description: "List every registered chain, optionally one family",
     positional: ["family"],
+    flags: { family: ["type", "family"] },
   },
   execute: async ({ family }) => (await loadOperations()).listChains(family),
 });
