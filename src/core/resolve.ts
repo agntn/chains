@@ -50,6 +50,8 @@ const aliases: Readonly<Record<string, ChainKey>> = {
   dcr: "decred",
   atom: "cosmos",
   cosmoshub: "cosmos",
+  osmo: "osmosis",
+  tia: "celestia",
   "arc-mainnet": "arc",
   circle: "arc",
   usdc: "arc",

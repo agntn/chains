@@ -45,6 +45,8 @@ const nativeDecimals = {
   near: 24,
   waves: 8,
   cosmos: 6,
+  osmosis: 6,
+  celestia: 6,
 } satisfies Record<ChainKey, number>;
 
 afterEach(() => {

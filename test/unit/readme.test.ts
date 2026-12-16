@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { run } from "../run-cli.ts";
 
 /** One command the README runs and the output it prints right under it. */
-const TRANSCRIPT = /```bash\n(?:npx @agntn\/chains|chains) ([^\n]+)\n```\n\n```\n(.+?)\n```/gsu;
+const TRANSCRIPT = /```bash\n(?:npx @agntn\/chains|chains) ([^\n]+)\n```\n\n```text\n(.+?)\n```/gsu;
 
 const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
 

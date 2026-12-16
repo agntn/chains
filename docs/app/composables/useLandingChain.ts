@@ -40,6 +40,8 @@ const WALK = [
   "near",
   "waves",
   "cosmos",
+  "osmosis",
+  "celestia",
   "berachain",
   "arc",
 ] as const;

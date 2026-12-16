@@ -1,4 +1,5 @@
 export { Chain, EVM, Move, UTXO } from "./core/chain.ts";
+export { CosmosSDK } from "./core/cosmos-sdk.ts";
 export type { ChainConstructor } from "./core/chain.ts";
 export {
   ChainsError,
@@ -57,4 +58,6 @@ export { Zcash } from "./chains/zcash.ts";
 export { Near } from "./chains/near.ts";
 export { Waves } from "./chains/waves.ts";
 export { Cosmos } from "./chains/cosmos.ts";
+export { Osmosis } from "./chains/osmosis.ts";
+export { Celestia } from "./chains/celestia.ts";
 export { version } from "./version.ts";

@@ -77,10 +77,11 @@ const utxo = CHAINS.filter((entry) => entry.chain.type === "utxo").length;
             {{ CHAINS.length }} chains, {{ FAMILIES.length }} families
           </h2>
           <p class="mt-4 text-sm leading-6 text-muted">
-            Each chain is a class in its own file with its own metadata. The family classes hold
-            only what their members share: <code class="chains-code">EVM</code> and
-            <code class="chains-code">Move</code> own the address format, everything else is
-            declared per chain, coin type included. {{ utxo }} UTXO chains, and a UTXO heritage
+            Each chain has its own class and metadata, coin type included.
+            <code class="chains-code">EVM</code>, <code class="chains-code">Move</code> and
+            <code class="chains-code">CosmosSDK</code> share the address check within each family.
+            Same account bytes on three Cosmos chains? Three different checksums.
+            We have {{ utxo }} UTXO chains, and a UTXO heritage
             doesn't mean Bitcoin's encoding: CashAddr, CIP-19, two version bytes on Decred,
             F4Jumble on Zcash. The page for a chain says which bytes are checked and which checksum
             is left alone.
@@ -126,9 +127,8 @@ const utxo = CHAINS.filter((entry) => entry.chain.type === "utxo").length;
         'Nothing registers itself on import. The registry is one list, so a bundler can drop what you never touch',
       ]"
     >
-      Every built-in is a concrete class extending the exported abstract
-      <code class="chains-code">Chain</code>, or <code class="chains-code">EVM</code> when the
-      format is Ethereum's. Yours is the same shape, one file. Throw
+      Extend <code class="chains-code">Chain</code> or pick a family class if it already checks
+      your format. One file is enough. Throw
       <code class="chains-code">InvalidAddressError</code> with your key and the address, and
       <code class="chains-code">identify</code> treats your chain like any other. No plugin
       manifest.

@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { chains } from "../../src/index.ts";
 import { createMcpServer } from "../../src/mcp.ts";
 
 const openConnections: Array<{ close(): Promise<void> }> = [];
@@ -391,7 +392,7 @@ describe("chains MCP server", () => {
 
     expect(response.isError).not.toBe(true);
     const [part] = response.content as Array<{ text: string }>;
-    expect(part?.text).toContain("matches 14 of 39 checked chains");
+    expect(part?.text).toContain(`matches 14 of ${chains().length} checked chains`);
     expect(part?.text).toContain("evm (14): ethereum, base, arbitrum");
     expect(part?.text).toContain("does not prove the address is used");
     expect(part?.text).not.toContain("Not checked");
@@ -410,7 +411,7 @@ describe("chains MCP server", () => {
     });
 
     const [part] = response.content as Array<{ text: string }>;
-    expect(part?.text).toContain("matches 1 of 39 checked chains");
+    expect(part?.text).toContain(`matches 1 of ${chains().length} checked chains`);
     expect(part?.text).toContain("solana (1): solana");
     expect(part?.text).not.toContain("utxo");
   });
@@ -425,7 +426,7 @@ describe("chains MCP server", () => {
 
     expect(response.isError).not.toBe(true);
     const [part] = response.content as Array<{ text: string }>;
-    expect(part?.text).toContain('"nope" matches none of the 39 checked chains.');
+    expect(part?.text).toContain(`"nope" matches none of the ${chains().length} checked chains.`);
     expect(part?.text).not.toContain("does not prove");
     expect(part?.text).not.toContain("Not checked");
   });
@@ -447,7 +448,7 @@ describe("chains MCP server", () => {
     const [narrowed] = identified.content as Array<{ text: string }>;
     for (const character of invisible) expect(narrowed?.text).not.toContain(character);
     expect(narrowed?.text.split("\n")).toHaveLength(1);
-    expect(narrowed?.text).toContain("matches none of the 39 checked chains.");
+    expect(narrowed?.text).toContain(`matches none of the ${chains().length} checked chains.`);
 
     const validated = await client.callTool({
       name: "chains_address_validate",
@@ -482,7 +483,7 @@ describe("chains MCP server", () => {
     const all = await client.callTool({ name: "chains_list", arguments: {} });
     expect(all.isError).not.toBe(true);
     const listing = (all.content as Array<{ text: string }>).at(0)?.text;
-    expect(listing).toContain("39 chains registered.");
+    expect(listing).toContain(`${chains().length} chains registered.`);
     expect(listing).toContain("dogecoin    DOGE   utxo    Dogecoin");
     expect(listing).toContain("bitcoincash BCH    utxo    Bitcoin Cash");
     expect(listing).toContain("bitcoinsv   BSV    utxo    Bitcoin SV");

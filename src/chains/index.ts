@@ -12,6 +12,7 @@ import { BitcoinGold } from "./bitcoingold.ts";
 import { BitcoinSv } from "./bitcoinsv.ts";
 import { Bsc } from "./bsc.ts";
 import { Cardano } from "./cardano.ts";
+import { Celestia } from "./celestia.ts";
 import { Cosmos } from "./cosmos.ts";
 import { Dash } from "./dash.ts";
 import { Decred } from "./decred.ts";
@@ -25,6 +26,7 @@ import { Litecoin } from "./litecoin.ts";
 import { Monero } from "./monero.ts";
 import { Near } from "./near.ts";
 import { Octra } from "./octra.ts";
+import { Osmosis } from "./osmosis.ts";
 import { Optimism } from "./optimism.ts";
 import { Pepecoin } from "./pepecoin.ts";
 import { Polygon } from "./polygon.ts";
@@ -80,4 +82,6 @@ export const builtins: readonly ChainConstructor[] = [
   Near,
   Waves,
   Cosmos,
+  Osmosis,
+  Celestia,
 ];
