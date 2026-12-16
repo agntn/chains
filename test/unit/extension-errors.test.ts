@@ -8,11 +8,13 @@ interface RegisteredTool {
   readonly name: string;
   readonly parameters: unknown;
   readonly execute: (
-    toolCallId: string,
-    params: Readonly<Record<string, unknown>>,
-    signal: undefined,
-    onUpdate: undefined,
-    ctx: Readonly<{ hasUI: false; ui: undefined }>,
+    ...args: readonly [
+      toolCallId: string,
+      params: Readonly<Record<string, unknown>>,
+      signal: undefined,
+      onUpdate: undefined,
+      ctx: typeof ctx,
+    ]
   ) => Promise<{ content: Array<{ text: string }>; details: unknown; isError?: boolean }>;
 }
 
