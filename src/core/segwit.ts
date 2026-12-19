@@ -1,7 +1,9 @@
 import { segwit } from "@agntn/encodings/bech32";
+import { hex } from "@agntn/encodings/hex";
 import { toHex } from "./address.ts";
 import type { DecodedAddress } from "./address.ts";
 import { checkedWords, readBech32Digits } from "./bech32.ts";
+import { ChainsError } from "./errors.ts";
 
 /** A 40-byte program is 64 digits, with the version before it and the checksum after. */
 const MAX_DIGITS = 71;
@@ -120,6 +122,55 @@ function witnessKind(version: number, payload: string): DecodedAddress {
   if (version === 1 && payload.length === 64) return { kind: "p2tr", payload };
   if (version === 1 && payload === ANCHOR) return { kind: "p2a", payload };
   return { kind: "witness", payload, version };
+}
+
+function witnessVersion(address: DecodedAddress): number | undefined {
+  switch (address.kind) {
+    case "p2wpkh":
+    case "p2wsh":
+      return 0;
+    case "p2tr":
+    case "p2a":
+      return 1;
+    case "witness":
+      if (address.version === 1) return 1;
+      throw new ChainsError("Unnamed witness programs need version 1");
+    default:
+      return undefined;
+  }
+}
+
+function matchesProgram(address: DecodedAddress, expected: DecodedAddress): boolean {
+  return (
+    address.kind === expected.kind &&
+    address.version === expected.version &&
+    (address.hash === undefined || address.hash === expected.hash) &&
+    address.signature === undefined &&
+    address.credential === undefined &&
+    address.tokens === undefined
+  );
+}
+
+/**
+ * Never write a program that reads back as a different kind.
+ * @param {DecodedAddress} address - Witness program and script kind.
+ * @param {string} hrp - Mainnet prefix without the separator.
+ * @returns {string | undefined} A SegWit address, or undefined for another format.
+ */
+export function encodeSegwit(address: DecodedAddress, hrp: string): string | undefined {
+  const version = witnessVersion(address);
+  if (version === undefined) return undefined;
+  const { kind, payload } = address;
+  if (typeof payload !== "string" || !/^(?:[0-9a-f]{2}){2,40}$/i.test(payload)) {
+    throw new ChainsError(`${kind} needs a hex witness program of 2 to 40 bytes`);
+  }
+  if (version === 0 && payload.length !== 40 && payload.length !== 64) {
+    throw new ChainsError("SegWit v0 needs a 20-byte or 32-byte program");
+  }
+  if (!matchesProgram(address, witnessKind(version, payload.toLowerCase()))) {
+    throw new ChainsError(`Witness program or metadata does not match ${kind}`);
+  }
+  return segwit.encode(hrp, version, hex.decode(payload));
 }
 
 /**

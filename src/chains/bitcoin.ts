@@ -9,7 +9,7 @@ import type { DecodedAddress, LegacyVersions } from "../core/address.ts";
 import { base58CheckFault } from "../core/base58check.ts";
 import { UTXO } from "../core/chain.ts";
 import { InvalidAddressError } from "../core/errors.ts";
-import { segwitAddress, segwitFault, segwitShaped } from "../core/segwit.ts";
+import { encodeSegwit, segwitAddress, segwitFault, segwitShaped } from "../core/segwit.ts";
 
 /** Version bytes of the legacy addresses, in the order the reason names them. */
 const VERSIONS: LegacyVersions = [
@@ -42,7 +42,7 @@ export class Bitcoin extends UTXO {
   }
 
   [writeAddress](address: DecodedAddress): string {
-    return encodeLegacy(address, VERSIONS);
+    return encodeSegwit(address, "bc") ?? encodeLegacy(address, VERSIONS);
   }
 
   /**

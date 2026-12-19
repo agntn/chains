@@ -121,6 +121,8 @@ Every command but `resolve` prints the exact text the agent tool hands a model, 
 
 Already have the HASH160? Skip the trip through `decodeAddress`. `encodeAddress("btc", { kind: "p2pkh", payload })` takes 40 hex digits. Bitcoin, Bitcoin Gold, Dash, Dogecoin, Litecoin and Pepecoin also take `p2sh`. Bitcoin SV sticks to `p2pkh`.
 
+For SegWit v0 and v1 on Bitcoin, Bitcoin Gold and Litecoin, pass the program in hex. No need to pick Bech32 or Bech32m yourself. An anchor weighs just two bytes: `encodeAddress("btc", { kind: "p2a", payload: "4e73" })` gives `bc1pfeessrawgf`.
+
 ```ts
 import {
   create,

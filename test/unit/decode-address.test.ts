@@ -279,6 +279,50 @@ describe("encodeAddress", () => {
     expect(encodeAddress(chain, address)).toBe(expected);
   });
 
+  it.each(vectors.filter(([, , { kind }]) => ["p2wpkh", "p2wsh", "p2tr", "p2a"].includes(kind)))(
+    "writes the canonical SegWit address for %s %s",
+    (chain, address, decoded) => {
+      expect(encodeAddress(chain, decoded)).toBe(address.toLowerCase());
+    },
+  );
+
+  it.each(["bitcoin", "bitcoingold", "litecoin"])("round-trips SegWit programs on %s", (name) => {
+    const chain = getChain(name);
+    const programs: DecodedAddress[] = [
+      { kind: "p2wpkh", payload: KEY_ONE, hash: "hash160" },
+      { kind: "p2wsh", payload: "01".repeat(32), hash: "sha256" },
+      { kind: "p2tr", payload: "02".repeat(32) },
+      { kind: "p2a", payload: "4e73" },
+    ];
+    for (let size = 2; size <= 40; size++) {
+      if (size !== 32) programs.push({ kind: "witness", version: 1, payload: "00".repeat(size) });
+    }
+    for (const program of programs) {
+      expect(chain.decodeAddress(encodeAddress(name, program))).toEqual(program);
+    }
+  });
+
+  it.each([
+    { kind: "p2wpkh", payload: "00".repeat(32) },
+    { kind: "p2wsh", payload: KEY_ONE },
+    { kind: "p2wsh", payload: "00".repeat(31) },
+    { kind: "p2tr", payload: KEY_ONE },
+    { kind: "p2a", payload: "4e74" },
+    { kind: "p2a", payload: "4e7" },
+    { kind: "p2a", payload: "4e7g" },
+    { kind: "witness", version: 1, payload: "4E73" },
+    { kind: "witness", version: 1, payload: "00".repeat(32) },
+    { kind: "witness", version: 1, payload: "00" },
+    { kind: "witness", version: 1, payload: "00".repeat(41) },
+    { kind: "witness", version: 2, payload: "0000" },
+    { kind: "witness", payload: "0000" },
+    { kind: "p2wpkh", payload: KEY_ONE, hash: "sha256" },
+    { kind: "p2wpkh", payload: KEY_ONE, version: 0 },
+    { kind: "p2wpkh", payload: KEY_ONE, tokens: true },
+  ] as const)("rejects an inconsistent witness program %j", (input) => {
+    expect(() => encodeAddress("btc", input)).toThrow(ChainsError);
+  });
+
   it.each(["bitcoin", "bitcoingold", "bitcoinsv", "dash", "dogecoin", "litecoin", "pepecoin"])(
     "round-trips every legacy version on %s",
     (name) => {
@@ -310,7 +354,7 @@ describe("encodeAddress", () => {
     expect(() => encodeAddress("btc", { ...input, version: 0 })).toThrow(ChainsError);
     expect(() => encodeAddress("btc", { ...input, signature: "ed25519" })).toThrow(ChainsError);
     expect(() => encodeAddress("btc", { ...input, credential: "key" })).toThrow(ChainsError);
-    expect(() => encodeAddress("btc", { ...input, kind: "p2wpkh" })).toThrow(ChainsError);
+    expect(() => encodeAddress("dogecoin", { ...input, kind: "p2wpkh" })).toThrow(ChainsError);
   });
 
   it("distinguishes a missing writer from a bad payload", () => {
