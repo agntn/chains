@@ -279,6 +279,45 @@ describe("encodeAddress", () => {
     expect(encodeAddress(chain, address)).toBe(expected);
   });
 
+  it.each([
+    ["p2pkh", "ecash:qpm2qsznhks23z7629mms6s4cwef74vcwva87rkuu2"],
+    ["p2sh", "ecash:ppm2qsznhks23z7629mms6s4cwef74vcwv2zrv3l8h"],
+  ] as const)("writes eCash %s from the hash alone", (kind, expected) => {
+    const payload = "76a04053bda0a88bda5177b86a15c3b29f559873";
+    expect(encodeAddress("xec", { kind, payload })).toBe(expected);
+  });
+
+  it.each([
+    ["xec", { kind: "p2pkh", payload: KEY_ONE, hash: "hash160" }],
+    ["xec", { kind: "p2sh", payload: KEY_ONE, hash: "hash160" }],
+    ["bch", { kind: "p2pkh", payload: KEY_ONE, hash: "hash160" }],
+    ["bch", { kind: "p2sh", payload: KEY_ONE, hash: "hash160" }],
+    ["bch", { kind: "p2sh", payload: "00".repeat(32), hash: "hash256" }],
+  ] as const)("round-trips CashAddr on %s: %j", (name, input) => {
+    const chain = getChain(name);
+    expect(chain.decodeAddress(encodeAddress(name, input))).toEqual(input);
+    if (name === "bch") {
+      const token = { ...input, tokens: true } as const;
+      expect(chain.decodeAddress(encodeAddress(name, token))).toEqual(token);
+    }
+  });
+
+  it.each([
+    ["xec", { kind: "p2pkh", payload: KEY_ONE, tokens: true }],
+    ["xec", { kind: "p2sh", payload: "00".repeat(32) }],
+    ["bch", { kind: "p2pkh", payload: "00".repeat(32) }],
+    ["bch", { kind: "p2sh", payload: "00".repeat(32), hash: "sha256" }],
+    ["bch", { kind: "p2sh", payload: KEY_ONE, hash: "hash256" }],
+    ["bch", { kind: "p2pkh", payload: KEY_ONE, version: 0 }],
+    ["bch", { kind: "p2pkh", payload: KEY_ONE, credential: "key" }],
+    ["bch", { kind: "p2sh", payload: KEY_ONE, signature: "ed25519" }],
+    ["bch", { kind: "p2wpkh", payload: KEY_ONE }],
+    ["bch", { kind: "p2sh", payload: "zz".repeat(20) }],
+    ["bch", { kind: "p2sh" }],
+  ] as const)("rejects incompatible CashAddr input on %s: %j", (name, input) => {
+    expect(() => encodeAddress(name, input)).toThrow(ChainsError);
+  });
+
   it.each(vectors.filter(([, , { kind }]) => ["p2wpkh", "p2wsh", "p2tr", "p2a"].includes(kind)))(
     "writes the canonical SegWit address for %s %s",
     (chain, address, decoded) => {
