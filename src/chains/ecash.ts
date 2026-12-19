@@ -1,6 +1,6 @@
-import { settle } from "../core/address.ts";
+import { settle, writeAddress } from "../core/address.ts";
 import type { DecodedAddress } from "../core/address.ts";
-import { cashAddrKind, decodeCashAddr } from "../core/cashaddr.ts";
+import { cashAddrKind, decodeCashAddr, encodeCashAddr } from "../core/cashaddr.ts";
 import { UTXO } from "../core/chain.ts";
 import { InvalidAddressError } from "../core/errors.ts";
 
@@ -23,15 +23,18 @@ export class Ecash extends UTXO {
    * @returns {string} The accepted address unchanged.
    */
   override assertAddress(address: string): string {
-    const content = decodeCashAddr(address, "ecash");
-    if (content?.hash.length !== 20 || (content.type !== 0 && content.type !== 1)) {
+    if (!decodeCashAddr(address, "ecash")) {
       throw new InvalidAddressError(this.key, address);
     }
     return address;
   }
 
+  [writeAddress](address: DecodedAddress): string {
+    return encodeCashAddr(address, "ecash");
+  }
+
   /**
-   * The CashAddr type and hash, 32-byte script hashes read as the double SHA-256 they are.
+   * eCash pays to a 20-byte hash for both keys and scripts.
    *
    * @param {string} address - Candidate eCash address.
    * @returns {DecodedAddress} Kind and payload.

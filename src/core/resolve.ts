@@ -90,10 +90,10 @@ export function getChain(input?: string): Chain {
 }
 
 /**
- * Writes a legacy address from its HASH160 or a SegWit v0 or v1 address from its program.
+ * Writes a legacy or CashAddr address from a hash, or SegWit v0 or v1 from a program.
  * @param {string} chain - Chain name, key or alias.
  * @param {DecodedAddress} address - Script kind and hex payload. Only `witness` takes an explicit version.
- * @returns {string} A Base58Check, Bech32 or Bech32m address.
+ * @returns {string} A Base58Check, CashAddr, Bech32 or Bech32m address.
  * @throws {AddressEncodingUnsupportedError} When the chain has no writer.
  * @throws {ChainsError} For unsupported formats or incompatible payloads.
  */

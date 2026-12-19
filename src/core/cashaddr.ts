@@ -1,6 +1,16 @@
-import { fromWordsUnsafe } from "@agntn/encodings/bech32";
+import { fromWordsUnsafe, toWords } from "@agntn/encodings/bech32";
+import { hex } from "@agntn/encodings/hex";
 import { toHex } from "./address.ts";
 import type { DecodedAddress } from "./address.ts";
+import { ChainsError } from "./errors.ts";
+
+type Prefix = "bitcoincash" | "ecash";
+
+/** Only Bitcoin Cash pays to 32-byte script hashes and the two CashTokens types. */
+const HASH_LENGTHS: Record<Prefix, readonly (readonly number[])[]> = {
+  bitcoincash: [[20], [20, 32], [20], [20, 32]],
+  ecash: [[20], [20]],
+};
 
 const ALPHABET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 const GENERATORS = [0x98f2bc8e61n, 0x79b76d99e2n, 0xf33e5fb3c4n, 0xae2eabe2a8n, 0x1e4f43e470n];
@@ -18,8 +28,8 @@ export interface CashAddrContent {
  * The CashAddr polymod, on BigInt because its 40-bit residue outgrows number's bitwise operators.
  *
  * @param {string} prefix - Lowercase prefix the checksum is taken under.
- * @param {readonly number[]} digits - Payload digits including the checksum.
- * @returns {bigint} Zero when the checksum holds.
+ * @param {readonly number[]} digits - Payload digits with eight checksum slots.
+ * @returns {bigint} The checksum for zeroed slots, or zero for a valid address.
  */
 function polymod(prefix: string, digits: readonly number[]): bigint {
   const prefixDigits = Array.from(prefix, (character) => (character.codePointAt(0) ?? 0) & 31);
@@ -65,20 +75,75 @@ function versionType(bytes: ArrayLike<number>): number | undefined {
   return bytes.length === size + 1 ? version >> 3 : undefined;
 }
 
+function cashAddrType({ kind, tokens, version, signature, credential }: DecodedAddress): number {
+  if (kind !== "p2pkh" && kind !== "p2sh") {
+    throw new ChainsError(`Unsupported CashAddr kind: ${JSON.stringify(kind)}`);
+  }
+  if (version !== undefined || signature !== undefined || credential !== undefined) {
+    throw new ChainsError("CashAddr takes no witness version, signature or credential");
+  }
+  if (tokens !== undefined && tokens !== true) {
+    throw new ChainsError("Use tokens: true for CashTokens or omit tokens");
+  }
+  return Number(kind === "p2sh") + (tokens ? 2 : 0);
+}
+
+function cashAddrWords(address: DecodedAddress, prefix: Prefix): number[] {
+  const type = cashAddrType(address);
+  const lengths = HASH_LENGTHS[prefix][type];
+  if (!lengths) throw new ChainsError(`${prefix} does not support CashTokens`);
+  const { payload, hash } = address;
+  if (
+    typeof payload !== "string" ||
+    !lengths.includes(payload.length / 2) ||
+    !/^[a-f0-9]+$/i.test(payload)
+  ) {
+    throw new ChainsError(
+      `${prefix} ${address.kind} needs a ${lengths.join(" or ")}-byte hash in hex`,
+    );
+  }
+  const long = payload.length === 64;
+  const digest = long ? "hash256" : "hash160";
+  if (hash !== undefined && hash !== digest) {
+    throw new ChainsError(`Expected ${digest} for this CashAddr payload`);
+  }
+  const version = (type << 3) | (long ? 3 : 0);
+  return toWords(hex.decode(version.toString(16).padStart(2, "0") + payload));
+}
+
 /**
- * Decodes CashAddr under one prefix, written or not: checksum verified, padding zero, version
- * byte in agreement with the hash length. Which types and sizes a chain pays to is the caller's.
- *
+ * The prefix counts towards the checksum even when a wallet leaves it off.
+ * @param {DecodedAddress} address - Key or script hash and optional CashTokens flag.
+ * @param {Prefix} prefix - Mainnet prefix.
+ * @returns {string} Lowercase CashAddr with its prefix.
+ */
+export function encodeCashAddr(address: DecodedAddress, prefix: Prefix): string {
+  const digits = cashAddrWords(address, prefix);
+  digits.push(0, 0, 0, 0, 0, 0, 0, 0);
+  let checksum = polymod(prefix, digits);
+  for (let i = 1; i <= 8; i++) {
+    digits[digits.length - i] = Number(checksum & 31n);
+    checksum >>= 5n;
+  }
+  return `${prefix}:${digits.map((digit) => ALPHABET[digit]).join("")}`;
+}
+
+/**
+ * Checks the prefix, padding and checksum, then the hash lengths the chain pays to.
  * @param {string} address - Candidate address.
- * @param {string} prefix - Lowercase mainnet prefix: `bitcoincash` or `ecash`.
+ * @param {Prefix} prefix - Lowercase mainnet prefix.
  * @returns {CashAddrContent | undefined} Type and hash, or invalid input.
  */
-export function decodeCashAddr(address: string, prefix: string): CashAddrContent | undefined {
+export function decodeCashAddr(address: string, prefix: Prefix): CashAddrContent | undefined {
   const digits = payloadDigits(address, prefix);
   if (digits === undefined || polymod(prefix, digits) !== 0n) return undefined;
   const bytes = fromWordsUnsafe(digits.slice(0, -8));
-  const type = bytes === undefined ? undefined : versionType(bytes);
-  return bytes === undefined || type === undefined ? undefined : { type, hash: bytes.subarray(1) };
+  if (!bytes) return undefined;
+  const type = versionType(bytes);
+  if (type === undefined || !HASH_LENGTHS[prefix][type]?.includes(bytes.length - 1)) {
+    return undefined;
+  }
+  return { type, hash: bytes.subarray(1) };
 }
 
 /**

@@ -123,6 +123,8 @@ Already have the HASH160? Skip the trip through `decodeAddress`. `encodeAddress(
 
 For SegWit v0 and v1 on Bitcoin, Bitcoin Gold and Litecoin, pass the program in hex. No need to pick Bech32 or Bech32m yourself. An anchor weighs just two bytes: `encodeAddress("btc", { kind: "p2a", payload: "4e73" })` gives `bc1pfeessrawgf`.
 
+Same hash, different cash. Pass `"bch"` or `"xec"` for CashAddr with `p2pkh` or `p2sh`. On Bitcoin Cash, add `tokens: true` for CashTokens or pass a 32-byte script hash for P2SH32.
+
 ```ts
 import {
   create,

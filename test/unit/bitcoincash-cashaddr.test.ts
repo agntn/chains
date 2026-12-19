@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { BitcoinCash, InvalidAddressError, identify } from "../../src/index.ts";
+import { BitcoinCash, InvalidAddressError, encodeAddress, identify } from "../../src/index.ts";
 
 const ALPHABET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 
@@ -48,6 +48,11 @@ const bitcoinCash = new BitcoinCash();
 const bare = (address: string) => address.slice(address.indexOf(":") + 1);
 
 describe("Bitcoin Cash CashAddr validation", () => {
+  it.each(specified)("writes %s from its bare uppercase form", (address) => {
+    const decoded = bitcoinCash.decodeAddress(bare(address).toUpperCase());
+    expect(encodeAddress("bch", decoded)).toBe(address);
+  });
+
   it.each([prize, ...specified, ...live])("accepts %s prefixed, bare and uppercase", (address) => {
     const payload = bare(address);
     const prefixed = `bitcoincash:${payload}`;

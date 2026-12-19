@@ -1,11 +1,8 @@
-import { settle } from "../core/address.ts";
+import { settle, writeAddress } from "../core/address.ts";
 import type { DecodedAddress } from "../core/address.ts";
-import { cashAddrKind, decodeCashAddr } from "../core/cashaddr.ts";
+import { cashAddrKind, decodeCashAddr, encodeCashAddr } from "../core/cashaddr.ts";
 import { UTXO } from "../core/chain.ts";
 import { InvalidAddressError } from "../core/errors.ts";
-
-/** Hash lengths Bitcoin Cash Node pays to, by type: 0 and 2 hash a key, 1 and 3 a script. */
-const HASH_LENGTHS: readonly (readonly number[])[] = [[20], [20, 32], [20], [20, 32]];
 
 export class BitcoinCash extends UTXO {
   static readonly key = "bitcoincash" as const;
@@ -28,11 +25,14 @@ export class BitcoinCash extends UTXO {
    * @returns {string} The accepted address unchanged.
    */
   override assertAddress(address: string): string {
-    const content = decodeCashAddr(address, "bitcoincash");
-    if (!content || !HASH_LENGTHS[content.type]?.includes(content.hash.length)) {
+    if (!decodeCashAddr(address, "bitcoincash")) {
       throw new InvalidAddressError(this.key, address);
     }
     return address;
+  }
+
+  [writeAddress](address: DecodedAddress): string {
+    return encodeCashAddr(address, "bitcoincash");
   }
 
   /**
