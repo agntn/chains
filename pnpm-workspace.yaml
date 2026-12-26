@@ -20,7 +20,7 @@ minimumReleaseAgeExclude:
 catalogs:
   deps:
     "@agntn/encodings": 0.2.2
-    "@agntn/hashes": 0.7.3
+    "@agntn/hashes": 0.8.0
     "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
     better-sqlite3: 12.11.1
