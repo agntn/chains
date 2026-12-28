@@ -30,10 +30,10 @@ catalogs:
   dev:
     "@agntn/ox": 0.2.0
     "@earendil-works/pi-coding-agent": 1.11.0
-    "@iconify-json/lucide": 1.2.167
+    "@iconify-json/lucide": 1.2.169
     "@iconify-json/simple-icons": 1.2.107
     "@iconify-json/token": 1.2.45
-    "@iconify-json/vscode-icons": 1.2.107
+    "@iconify-json/vscode-icons": 1.2.110
     "@modelcontextprotocol/client": 2.4.0
     "@nuxt/content": 3.17.1
     "@nuxt/ui": 4.13.3
