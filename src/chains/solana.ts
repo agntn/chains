@@ -1,6 +1,14 @@
+import { base58 } from "@agntn/encodings/base58";
+import { hex } from "@agntn/encodings/hex";
+import { type DecodedAddress, hasOnlyPayload, writeAddress } from "../core/address.ts";
 import { decodeBase58 } from "../core/base58.ts";
 import { Chain } from "../core/chain.ts";
-import { InvalidAddressError, InvalidTxidError } from "../core/errors.ts";
+import { ChainsError, InvalidAddressError, InvalidTxidError } from "../core/errors.ts";
+
+function accountBytes(address: string): Uint8Array | undefined {
+  const bytes = decodeBase58(address, 44);
+  return bytes?.length === 32 ? bytes : undefined;
+}
 
 export class Solana extends Chain {
   static readonly key = "solana" as const;
@@ -14,13 +22,28 @@ export class Solana extends Chain {
   override readonly rpcDefault = "https://api.mainnet-beta.solana.com";
 
   override assertAddress(address: string): string {
-    // An account is a 32-byte Ed25519 public key. A character-length window cannot
-    // stand in for that: 34-character Bitcoin and TRON addresses decode to 25 bytes
-    // and would pass one, while the 32-character System Program is a real account.
-    if (decodeBase58(address, 44)?.length !== 32) {
-      throw new InvalidAddressError(this.key, address);
-    }
+    if (!accountBytes(address)) throw new InvalidAddressError(this.key, address);
     return address;
+  }
+
+  override decodeAddress(address: string): DecodedAddress {
+    const bytes = accountBytes(address);
+    if (this.assertAddress !== Solana.prototype.assertAddress) this.assertAddress(address);
+    else if (!bytes) throw new InvalidAddressError(this.key, address);
+    return bytes ? { kind: "account", payload: hex.encode(bytes) } : { kind: "account" };
+  }
+
+  [writeAddress]?(address: DecodedAddress): string {
+    const { kind, payload } = address;
+    if (kind !== "account" || !hasOnlyPayload(address)) {
+      throw new ChainsError("A Solana address takes only an account payload");
+    }
+    if (typeof payload !== "string" || !/^[0-9a-f]{64}$/i.test(payload)) {
+      throw new ChainsError("A Solana account needs 32 bytes in hex without 0x");
+    }
+    const encoded = base58.encode(hex.decode(payload));
+    if (this.assertAddress !== Solana.prototype.assertAddress) this.assertAddress(encoded);
+    return encoded;
   }
 
   /**

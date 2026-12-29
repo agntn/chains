@@ -37,7 +37,7 @@ export type AddressSignature = "ecdsa-secp256k1" | "ed25519" | "schnorr-secp256k
 /** An address read back into what it pays to. */
 export interface DecodedAddress {
   readonly kind: AddressKind;
-  /** Lowercase hex without `0x`, including all 20 bytes for EVM accounts. */
+  /** Lowercase hex without `0x`, leading zeros included. */
   readonly payload?: string;
   /** The digest when the address identifies one. */
   readonly hash?: AddressHash;
