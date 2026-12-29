@@ -1,8 +1,9 @@
 import { keccak256 } from "@agntn/hashes/keccak";
-import type { DecodedAddress } from "./address.ts";
+import { hasOnlyPayload, writeAddress, type DecodedAddress } from "./address.ts";
 import {
   AddressDecodingUnsupportedError,
   AddressValidationUnsupportedError,
+  ChainsError,
   InvalidAddressError,
   InvalidTxidError,
   TxidValidationUnsupportedError,
@@ -92,24 +93,17 @@ const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const EVM_HEX = /^0x[0-9a-fA-F]*$/;
 
 /**
- * EIP-55: a letter is uppercase where the matching nibble of the Keccak-256 of the
- * lowercase digits is 8 or more. An address in one case throughout carries no checksum
- * and passes, the way every wallet reads it; mixed case has to match the hash.
- *
- * @param {string} digits - The forty hex digits after `0x`.
- * @returns {boolean} Whether the letter case is the checksum or absent.
+ * EIP-55 hashes the digits, not the bytes they spell.
+ * @param {string} lower - Lowercase hex without `0x`.
+ * @returns {string} The same digits in checksum case.
  */
-function holdsChecksum(digits: string): boolean {
-  const lower = digits.toLowerCase();
-  if (digits === lower || digits === digits.toUpperCase()) return true;
+function checksumDigits(lower: string): string {
   const digest = keccak256(Uint8Array.from(lower, (digit) => digit.codePointAt(0) ?? 0));
-  for (let index = 0; index < digits.length; index++) {
+  return lower.replaceAll(/[a-f]/g, (digit: string, index: number) => {
     const byte = digest[index >> 1] ?? 0;
     const nibble = index % 2 === 0 ? byte >> 4 : byte & 0x0f;
-    const digit = lower.charAt(index);
-    if (digits.charAt(index) !== (nibble >= 8 ? digit.toUpperCase() : digit)) return false;
-  }
-  return true;
+    return nibble >= 8 ? digit.toUpperCase() : digit;
+  });
 }
 
 export abstract class EVM extends Chain {
@@ -134,7 +128,9 @@ export abstract class EVM extends Chain {
           : "not 0x followed by 40 hex digits",
       );
     }
-    if (!holdsChecksum(address.slice(2))) {
+    const digits = address.slice(2);
+    const lower = digits.toLowerCase();
+    if (digits !== lower && digits !== digits.toUpperCase() && digits !== checksumDigits(lower)) {
       throw new InvalidAddressError(
         this.key,
         address,
@@ -142,6 +138,27 @@ export abstract class EVM extends Chain {
       );
     }
     return address;
+  }
+
+  override decodeAddress(address: string): DecodedAddress {
+    this.assertAddress(address);
+    if (this.assertAddress !== EVM.prototype.assertAddress && !EVM_ADDRESS.test(address)) {
+      return { kind: "account" };
+    }
+    return { kind: "account", payload: address.slice(2).toLowerCase() };
+  }
+
+  [writeAddress]?(address: DecodedAddress): string {
+    const { kind, payload } = address;
+    if (kind !== "account" || !hasOnlyPayload(address)) {
+      throw new ChainsError("An EVM address takes only an account payload");
+    }
+    if (typeof payload !== "string" || !/^[0-9a-f]{40}$/i.test(payload)) {
+      throw new ChainsError("An EVM account needs 20 bytes in hex without 0x");
+    }
+    const encoded = `0x${checksumDigits(payload.toLowerCase())}`;
+    if (this.assertAddress !== EVM.prototype.assertAddress) this.assertAddress(encoded);
+    return encoded;
   }
 
   /**

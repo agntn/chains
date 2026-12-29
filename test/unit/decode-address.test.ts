@@ -397,9 +397,9 @@ describe("encodeAddress", () => {
   });
 
   it("distinguishes a missing writer from a bad payload", () => {
-    const encode = () => encodeAddress("eth", { kind: "account" });
+    const encode = () => encodeAddress("sol", { kind: "account" });
     expect(encode).toThrow(AddressEncodingUnsupportedError);
-    expect(encode).toThrow(expect.objectContaining({ chain: "ethereum" }));
+    expect(encode).toThrow(expect.objectContaining({ chain: "solana" }));
     expect(() => encodeAddress("btc", { kind: "p2pkh" })).not.toThrow(
       AddressEncodingUnsupportedError,
     );
@@ -472,7 +472,10 @@ describe("chains_address_validate", () => {
     const address = "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984";
     const result = validateChainAddress("ethereum", address);
     expect(result.content[0]?.text).toBe(`Valid Ethereum (ethereum) address: "${address}"`);
-    expect(result.details.decoded).toEqual({ kind: "account" });
+    expect(result.details.decoded).toEqual({
+      kind: "account",
+      payload: "1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+    });
   });
 
   it("keeps a custom chain's decoded text to one line", () => {
