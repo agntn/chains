@@ -90,9 +90,9 @@ export function getChain(input?: string): Chain {
 }
 
 /**
- * Writes legacy, CashAddr, SegWit v0 or v1, EIP-55 and Solana addresses.
+ * Writes an address from the parts `decodeAddress` returns.
  * @param {string} chain - Chain name, key or alias.
- * @param {DecodedAddress} address - Kind and hex payload. Only `witness` takes a version.
+ * @param {DecodedAddress} address - Kind, hex payload and format details.
  * @returns {string} The address in the chain's own format.
  * @throws {AddressEncodingUnsupportedError} When the chain has no writer.
  * @throws {ChainsError} For unsupported formats or incompatible payloads.

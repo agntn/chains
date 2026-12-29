@@ -147,6 +147,7 @@ function matchesProgram(address: DecodedAddress, expected: DecodedAddress): bool
     (address.hash === undefined || address.hash === expected.hash) &&
     address.signature === undefined &&
     address.credential === undefined &&
+    address.strKey === undefined &&
     address.tokens === undefined
   );
 }

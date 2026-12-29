@@ -1,16 +1,23 @@
 import { base32 } from "@agntn/encodings/base32";
+import { hex } from "@agntn/encodings/hex";
 import { crc16Xmodem } from "@agntn/hashes/crc";
+import { type DecodedAddress, hasOnlyPayload, writeAddress } from "../core/address.ts";
 import { Chain } from "../core/chain.ts";
-import { InvalidAddressError, InvalidTxidError } from "../core/errors.ts";
+import { ChainsError, InvalidAddressError, InvalidTxidError } from "../core/errors.ts";
 import { hexTxidFault } from "../core/txid.ts";
 
-const STRKEY_TYPES: Readonly<
-  Partial<Record<string, { readonly bytes: number; readonly version: number }>>
-> = {
+type Prefix = NonNullable<DecodedAddress["strKey"]>;
+
+/** SEP-23 lengths include the version byte and both checksum bytes. */
+const STRKEY_TYPES = {
   G: { bytes: 35, version: 6 << 3 },
   M: { bytes: 43, version: 12 << 3 },
   C: { bytes: 35, version: 2 << 3 },
-};
+} as const satisfies Record<Prefix, { bytes: number; version: number }>;
+
+function isPrefix(value: string | undefined): value is Prefix {
+  return typeof value === "string" && Object.hasOwn(STRKEY_TYPES, value);
+}
 
 /**
  * Canonical unpadded base32 only, so a muxed address has one spelling, not two.
@@ -30,28 +37,20 @@ function decodeBase32(input: string, expectedBytes: number): Uint8Array | undefi
   return canonical && decoded.length === expectedBytes ? decoded : undefined;
 }
 
-/**
- * Checks a SEP-23 Strkey, whose CRC-16/XMODEM Stellar writes backwards from `crc16Xmodem`.
- *
- * @param {string} address - Candidate account, muxed account or contract address.
- * @returns {boolean} Whether the address is a Strkey whose checksum holds.
- */
-function isAddressStrkey(address: string): boolean {
-  const type = STRKEY_TYPES[address[0] ?? ""];
-  if (!type) return false;
+function readStrKey(address: string): { strKey: Prefix; bytes: Uint8Array } | undefined {
+  const strKey = address[0];
+  if (!isPrefix(strKey)) return undefined;
+  const type = STRKEY_TYPES[strKey];
+  if (address.length !== Math.ceil((type.bytes * 8) / 5)) return undefined;
 
-  const expectedLength = Math.ceil((type.bytes * 8) / 5);
-  if (address.length !== expectedLength) return false;
-
-  const decoded = decodeBase32(address, type.bytes);
-  if (!decoded || decoded[0] !== type.version) return false;
-
-  const payload = decoded.subarray(0, -2);
-  const checksum = crc16Xmodem(payload);
-  return decoded.at(-2) === checksum[1] && decoded.at(-1) === checksum[0];
+  const bytes = decodeBase32(address, type.bytes);
+  if (!bytes || bytes[0] !== type.version) return undefined;
+  const checksum = crc16Xmodem(bytes.subarray(0, -2));
+  if (bytes.at(-2) !== checksum[1] || bytes.at(-1) !== checksum[0]) return undefined;
+  return { strKey, bytes };
 }
 
-/** Stellar account, muxed-account and contract addresses encoded as SEP-23 Strkeys. */
+/** SEP-23 accounts, muxed accounts and contracts. */
 export class Stellar extends Chain {
   static readonly key = "stellar" as const;
   readonly type = "stellar" as const;
@@ -64,8 +63,40 @@ export class Stellar extends Chain {
   override readonly rpcDefault = "https://soroban-rpc.mainnet.stellar.gateway.fm";
 
   override assertAddress(address: string): string {
-    if (!isAddressStrkey(address)) throw new InvalidAddressError(this.key, address);
+    if (!readStrKey(address)) throw new InvalidAddressError(this.key, address);
     return address;
+  }
+
+  override decodeAddress(address: string): DecodedAddress {
+    const key = readStrKey(address);
+    if (this.assertAddress !== Stellar.prototype.assertAddress) this.assertAddress(address);
+    else if (!key) throw new InvalidAddressError(this.key, address);
+    if (!key) return { kind: "account" };
+    return { kind: "account", strKey: key.strKey, payload: hex.encode(key.bytes.subarray(1, -2)) };
+  }
+
+  [writeAddress]?(address: DecodedAddress): string {
+    const { strKey, payload } = address;
+    if (!isPrefix(strKey)) throw new ChainsError("Choose a Stellar strKey: G, M or C");
+    if (address.kind !== "account" || !hasOnlyPayload(address, undefined, strKey)) {
+      throw new ChainsError("Stellar takes only an account payload and its StrKey prefix");
+    }
+    const { bytes, version } = STRKEY_TYPES[strKey];
+    const size = bytes - 3;
+    if (
+      typeof payload !== "string" ||
+      payload.length !== size * 2 ||
+      !/^[0-9a-f]+$/i.test(payload)
+    ) {
+      throw new ChainsError(`Stellar ${strKey} needs ${size} bytes in hex without 0x`);
+    }
+    const data = new Uint8Array(bytes);
+    data[0] = version;
+    data.set(hex.decode(payload), 1);
+    data.set(crc16Xmodem(data.subarray(0, -2)).reverse(), bytes - 2);
+    const encoded = base32.encode(data, { padding: false });
+    if (this.assertAddress !== Stellar.prototype.assertAddress) this.assertAddress(encoded);
+    return encoded;
   }
 
   /**

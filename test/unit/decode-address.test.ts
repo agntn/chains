@@ -8,6 +8,7 @@ import {
   ChainsError,
   InvalidAddressError,
   Solana,
+  Stellar,
   UTXO,
   chains,
   create,
@@ -311,6 +312,7 @@ describe("encodeAddress", () => {
     ["bch", { kind: "p2sh", payload: KEY_ONE, hash: "hash256" }],
     ["bch", { kind: "p2pkh", payload: KEY_ONE, version: 0 }],
     ["bch", { kind: "p2pkh", payload: KEY_ONE, credential: "key" }],
+    ["bch", { kind: "p2sh", payload: "00".repeat(32), strKey: "C" }],
     ["bch", { kind: "p2sh", payload: KEY_ONE, signature: "ed25519" }],
     ["bch", { kind: "p2wpkh", payload: KEY_ONE }],
     ["bch", { kind: "p2sh", payload: "zz".repeat(20) }],
@@ -359,6 +361,7 @@ describe("encodeAddress", () => {
     { kind: "p2wpkh", payload: KEY_ONE, hash: "sha256" },
     { kind: "p2wpkh", payload: KEY_ONE, version: 0 },
     { kind: "p2wpkh", payload: KEY_ONE, tokens: true },
+    { kind: "p2tr", payload: "00".repeat(32), strKey: "G" },
   ] as const)("rejects an inconsistent witness program %j", (input) => {
     expect(() => encodeAddress("btc", input)).toThrow(ChainsError);
   });
@@ -398,12 +401,58 @@ describe("encodeAddress", () => {
   });
 
   it("distinguishes a missing writer from a bad payload", () => {
-    const encode = () => encodeAddress("xlm", { kind: "account" });
+    const encode = () => encodeAddress("xrp", { kind: "account" });
     expect(encode).toThrow(AddressEncodingUnsupportedError);
-    expect(encode).toThrow(expect.objectContaining({ chain: "stellar" }));
+    expect(encode).toThrow(expect.objectContaining({ chain: "xrpl" }));
     expect(() => encodeAddress("btc", { kind: "p2pkh" })).not.toThrow(
       AddressEncodingUnsupportedError,
     );
+  });
+});
+
+describe("Stellar StrKeys", () => {
+  const account = { kind: "account", strKey: "G", payload: "00".repeat(32) } as const;
+  const classic = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+  it("keeps the prefix in validation details, out of the text", () => {
+    const result = validateChainAddress("xlm", classic);
+    expect(result.details.decoded).toEqual(account);
+    expect(result.content[0]?.text).toBe(`Valid Stellar (stellar) address: "${classic}"`);
+  });
+
+  it("won't silently turn a Stellar account into a Solana address", () => {
+    expect(() => encodeAddress("sol", account)).toThrow(ChainsError);
+  });
+
+  it.each([
+    { strKey: undefined },
+    { strKey: "M" },
+    { strKey: "C", payload: "00".repeat(40) },
+    { payload: undefined },
+    { payload: `0x${account.payload.slice(2)}` },
+    { kind: "p2tr" },
+    { hash: "sha256" },
+    { version: 0 },
+  ] as const)("rejects incompatible Stellar input %j", (extra) => {
+    expect(() => encodeAddress("stellar", { ...account, ...extra })).toThrow(ChainsError);
+  });
+
+  it("respects a custom validator in both directions", () => {
+    class Custom extends Stellar {
+      override assertAddress(address: string): string {
+        if (address !== "custom") throw new InvalidAddressError(this.key, address);
+        return address;
+      }
+    }
+    register(Custom);
+    try {
+      const chain = create("stellar");
+      expect(chain.decodeAddress("custom")).toEqual({ kind: "account" });
+      expect(() => chain.decodeAddress(classic)).toThrow(InvalidAddressError);
+      expect(() => encodeAddress("xlm", account)).toThrow(InvalidAddressError);
+    } finally {
+      register(Stellar);
+    }
   });
 });
 

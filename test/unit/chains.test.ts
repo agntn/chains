@@ -38,6 +38,7 @@ import {
   Zcash,
   chains,
   create,
+  encodeAddress,
   getChain,
   has,
   identify,
@@ -791,14 +792,33 @@ describe("Solana address validation", () => {
 describe("Stellar address validation", () => {
   const stellar = create("stellar");
 
-  it("accepts the SEP-23 account, muxed-account and contract vectors", () => {
-    for (const address of [
-      "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ",
+  /** SEP-23 uses the same bytes for the account and the contract. */
+  const key = "3f0c34bf93ad0d9971d04ccc90f705511c838aad9734a4a2fb0d7a03fc7fe89a";
+
+  it.each([
+    ["G", key, "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ"],
+    ["C", key, "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA"],
+    [
+      "M",
+      `${key}0000000000000000`,
       "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAACJUQ",
-      "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA",
-    ]) {
-      expect(stellar.assertAddress(address)).toBe(address);
-    }
+    ],
+    [
+      "M",
+      `${key}8000000000000000`,
+      "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK",
+    ],
+    /** Stellar SDK: Number rounds this ID back to SEP-23's 2^63. */
+    [
+      "M",
+      `${key}8000000000000001`,
+      "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAEZ2K",
+    ],
+  ] as const)("round-trips the %s prefix and payload %s", (strKey, payload, address) => {
+    const input = { kind: "account", strKey, payload } as const;
+    expect(stellar.assertAddress(address)).toBe(address);
+    expect(encodeAddress("xlm", input)).toBe(address);
+    expect(stellar.decodeAddress(address)).toEqual(input);
   });
 
   it("rejects the SEP-23 invalid length, algorithm, trailing-bit and checksum vectors", () => {
@@ -810,6 +830,7 @@ describe("Stellar address validation", () => {
       "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAACJUO",
     ]) {
       expect(() => stellar.assertAddress(address), address).toThrow(InvalidAddressError);
+      expect(() => stellar.decodeAddress(address), address).toThrow(InvalidAddressError);
     }
   });
 

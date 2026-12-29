@@ -75,17 +75,19 @@ function versionType(bytes: ArrayLike<number>): number | undefined {
   return bytes.length === size + 1 ? version >> 3 : undefined;
 }
 
-function cashAddrType({ kind, tokens, version, signature, credential }: DecodedAddress): number {
+function cashAddrType(address: DecodedAddress): number {
+  const { kind, tokens, version, signature, credential, strKey } = address;
   if (kind !== "p2pkh" && kind !== "p2sh") {
     throw new ChainsError(`Unsupported CashAddr kind: ${JSON.stringify(kind)}`);
   }
+  if (strKey !== undefined) throw new ChainsError("CashAddr takes no StrKey prefix");
   if (version !== undefined || signature !== undefined || credential !== undefined) {
     throw new ChainsError("CashAddr takes no witness version, signature or credential");
   }
   if (tokens !== undefined && tokens !== true) {
     throw new ChainsError("Use tokens: true for CashTokens or omit tokens");
   }
-  return Number(kind === "p2sh") + (tokens ? 2 : 0);
+  return Number(kind === "p2sh") + 2 * Number(tokens === true);
 }
 
 function cashAddrWords(address: DecodedAddress, prefix: Prefix): number[] {
