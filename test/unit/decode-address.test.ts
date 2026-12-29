@@ -7,6 +7,7 @@ import {
   Chain,
   ChainsError,
   InvalidAddressError,
+  Solana,
   UTXO,
   chains,
   create,
@@ -397,12 +398,78 @@ describe("encodeAddress", () => {
   });
 
   it("distinguishes a missing writer from a bad payload", () => {
-    const encode = () => encodeAddress("sol", { kind: "account" });
+    const encode = () => encodeAddress("xlm", { kind: "account" });
     expect(encode).toThrow(AddressEncodingUnsupportedError);
-    expect(encode).toThrow(expect.objectContaining({ chain: "solana" }));
+    expect(encode).toThrow(expect.objectContaining({ chain: "stellar" }));
     expect(() => encodeAddress("btc", { kind: "p2pkh" })).not.toThrow(
       AddressEncodingUnsupportedError,
     );
+  });
+});
+
+describe("Solana accounts", () => {
+  const system = "1".repeat(32);
+  const zeros = "00".repeat(32);
+
+  it.each([
+    [system, zeros],
+    [`${"1".repeat(31)}2`, `${"00".repeat(31)}01`],
+    [
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61",
+    ],
+  ])("keeps all 32 bytes of %s", (address, payload) => {
+    const account = getChain("sol").decodeAddress(address);
+    expect(account).toEqual({ kind: "account", payload });
+    expect(encodeAddress("sol", account)).toBe(address);
+    expect(encodeAddress("solana", { kind: "account", payload: payload.toUpperCase() })).toBe(
+      address,
+    );
+  });
+
+  it.each(["1".repeat(31), "1".repeat(33), "0".repeat(32)])("rejects %s", (address) => {
+    expect(() => getChain("sol").decodeAddress(address)).toThrow(InvalidAddressError);
+  });
+
+  it.each([undefined, "00".repeat(31), "00".repeat(33), `0x${zeros}`, "g".repeat(64)])(
+    "rejects a malformed Solana payload: %s",
+    (payload) => {
+      expect(() => encodeAddress("sol", { kind: "account", payload })).toThrow(/32 bytes/);
+    },
+  );
+
+  it.each([{ kind: "p2wsh" }, { hash: "sha256" }, { version: 0 }] as const)(
+    "refuses to discard %j on a Solana address",
+    (extra) => {
+      const account = { kind: "account", payload: zeros, ...extra } as const;
+      expect(() => encodeAddress("sol", account)).toThrow(/only an account/);
+    },
+  );
+
+  it("keeps the bytes in validation details, out of the text", () => {
+    const result = validateChainAddress("sol", system);
+    expect(result.details.decoded).toEqual({ kind: "account", payload: zeros });
+    expect(result.content[0]?.text).toBe(`Valid Solana (solana) address: "${system}"`);
+  });
+
+  it("respects a custom validator in both directions", () => {
+    class Custom extends Solana {
+      override assertAddress(address: string): string {
+        if (address !== "custom") throw new InvalidAddressError(this.key, address);
+        return address;
+      }
+    }
+    register(Custom);
+    try {
+      const chain = create("solana");
+      expect(chain.decodeAddress("custom")).toEqual({ kind: "account" });
+      expect(() => chain.decodeAddress(system)).toThrow(InvalidAddressError);
+      expect(() => encodeAddress("sol", { kind: "account", payload: zeros })).toThrow(
+        InvalidAddressError,
+      );
+    } finally {
+      register(Solana);
+    }
   });
 });
 
