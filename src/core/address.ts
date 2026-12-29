@@ -37,9 +37,9 @@ export type AddressSignature = "ecdsa-secp256k1" | "ed25519" | "schnorr-secp256k
 /** An address read back into what it pays to. */
 export interface DecodedAddress {
   readonly kind: AddressKind;
-  /** Lowercase hex of the one hash, witness program or key the address pays to, when it carries exactly one. */
+  /** Lowercase hex without `0x`, including all 20 bytes for EVM accounts. */
   readonly payload?: string;
-  /** Which digest produced the payload, absent when the payload is a key or a program. */
+  /** The digest when the address identifies one. */
   readonly hash?: AddressHash;
   /** Witness version of a `witness` program no BIP names yet. */
   readonly version?: number;
@@ -56,13 +56,19 @@ export type LegacyVersions = readonly (readonly [number, "p2pkh" | "p2sh"])[];
 /** A custom chain may already have its own encodeAddress method. */
 export const writeAddress = Symbol("writeAddress");
 
-function isLegacyHash({ hash, tokens, version, signature, credential }: DecodedAddress): boolean {
+/**
+ * A plain payload has no flags to lose in translation.
+ * @param {DecodedAddress} address - Parts to encode.
+ * @param {AddressHash} [hash] - The one permitted digest, if any.
+ * @returns {boolean} Whether the metadata fits.
+ */
+export function hasOnlyPayload(address: DecodedAddress, hash?: AddressHash): boolean {
   return (
-    (hash === undefined || hash === "hash160") &&
-    tokens === undefined &&
-    version === undefined &&
-    signature === undefined &&
-    credential === undefined
+    (address.hash === undefined || address.hash === hash) &&
+    address.tokens === undefined &&
+    address.version === undefined &&
+    address.signature === undefined &&
+    address.credential === undefined
   );
 }
 
@@ -79,7 +85,7 @@ export function encodeLegacy(address: DecodedAddress, versions: LegacyVersions):
   if (typeof payload !== "string" || !/^[0-9a-f]{40}$/i.test(payload)) {
     throw new ChainsError(`${kind} needs a 20-byte HASH160 in hex`);
   }
-  if (!isLegacyHash(address)) {
+  if (!hasOnlyPayload(address, "hash160")) {
     throw new ChainsError(`Legacy ${kind} takes only a HASH160`);
   }
   const prefix = entry[0].toString(16).padStart(2, "0");

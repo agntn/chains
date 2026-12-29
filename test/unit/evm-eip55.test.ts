@@ -3,6 +3,7 @@ import { keccak256 } from "@agntn/hashes/keccak";
 import {
   chains,
   create,
+  encodeAddress,
   Ethereum,
   identify,
   InvalidAddressError,
@@ -83,6 +84,65 @@ describe("Keccak-256", () => {
   it.each(boundaries)("hashes %i counted bytes to the digest noble computes", (length, digest) => {
     const message = Uint8Array.from({ length }, (_, index) => index & 0xff);
     expect(hex(keccak256(message))).toBe(digest);
+  });
+});
+
+describe("EVM account addresses", () => {
+  it.each(addresses)("writes %s from the same 20 bytes on every EVM chain", (address) => {
+    const account = { kind: "account", payload: address.slice(2).toLowerCase() } as const;
+    for (const key of evm()) {
+      const encoded = encodeAddress(key, account);
+      expect(encoded).toBe(address);
+      expect(create(key).decodeAddress(encoded)).toEqual(account);
+    }
+  });
+
+  it("restores checksum case without dropping leading zeros", () => {
+    const payload = `${"00".repeat(19)}ab`;
+    const account = create("ethereum").decodeAddress(`0x${payload}`);
+    expect(account).toEqual({ kind: "account", payload });
+    expect(encodeAddress("eth", account)).toBe("0x00000000000000000000000000000000000000AB");
+  });
+
+  it("recalculates the checksum even when the payload is uppercase", () => {
+    const payload = uni.slice(2).toUpperCase();
+    expect(encodeAddress("eth", { kind: "account", payload })).toBe(uni);
+  });
+
+  it.each([undefined, "", "00".repeat(19), "00".repeat(21), uni, "g".repeat(40)])(
+    "rejects a malformed EVM payload: %s",
+    (payload) => {
+      expect(() => encodeAddress("eth", { kind: "account", payload })).toThrow(/20 bytes/);
+    },
+  );
+
+  it.each([
+    { kind: "p2pkh" },
+    { hash: "hash160" },
+    { tokens: true },
+    { version: 0 },
+    { signature: "ed25519" },
+    { credential: "key" },
+  ] as const)("refuses to discard %j on an EVM address", (extra) => {
+    const account = { kind: "account", payload: uni.slice(2), ...extra } as const;
+    expect(() => encodeAddress("eth", account)).toThrow(/only an account/);
+  });
+
+  it("respects a custom validator in both directions", () => {
+    class Custom extends Ethereum {
+      override assertAddress(address: string): string {
+        if (address !== "custom") throw new InvalidAddressError(this.key, address);
+        return address;
+      }
+    }
+    register(Custom);
+    try {
+      expect(create("ethereum").decodeAddress("custom")).toEqual({ kind: "account" });
+      const account = { kind: "account", payload: uni.slice(2) } as const;
+      expect(() => encodeAddress("eth", account)).toThrow(InvalidAddressError);
+    } finally {
+      register(Ethereum);
+    }
   });
 });
 

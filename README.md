@@ -161,7 +161,7 @@ metadata("decred").symbol; // "DCR", read from a table, no Decred class behind i
 
 `create(key)` wants the canonical key. `getChain(whatever)` takes any spelling and defaults to Ethereum. `chains()` lists the keys, `register(Yours)` adds one.
 
-`assertAddress` checks the format. It doesn't know if the address exists. `decodeAddress` runs the same check, then tells you what the address pays to. On an EVM chain it's plain `account`, nothing more inside.
+`assertAddress` checks the format, not whether the address exists. `decodeAddress` also tells you what it pays to. Got a lowercase EVM address? Pass the decoded account to `encodeAddress("eth", account)` to get the EIP-55 checksum back.
 
 `assertTxid` checks a transaction id on every chain that ships. A custom chain that skips it throws `TxidValidationUnsupportedError`, and `validatesTxid` tells you before you ask.
 
