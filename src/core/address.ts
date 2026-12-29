@@ -46,6 +46,8 @@ export interface DecodedAddress {
   readonly signature?: AddressSignature;
   /** Whether a Cardano credential hashes a key or a script, read off the header's low bit. */
   readonly credential?: "key" | "script";
+  /** Stellar prefix. `M` keeps the muxed ID in the payload. */
+  readonly strKey?: "G" | "M" | "C";
   /** Set on the CashTokens-aware CashAddr types, which pay to the same hash as their plain twins. */
   readonly tokens?: true;
 }
@@ -60,11 +62,17 @@ export const writeAddress = Symbol("writeAddress");
  * A plain payload has no flags to lose in translation.
  * @param {DecodedAddress} address - Parts to encode.
  * @param {AddressHash} [hash] - The one permitted digest, if any.
+ * @param {DecodedAddress["strKey"]} [strKey] - Expected Stellar prefix.
  * @returns {boolean} Whether the metadata fits.
  */
-export function hasOnlyPayload(address: DecodedAddress, hash?: AddressHash): boolean {
+export function hasOnlyPayload(
+  address: DecodedAddress,
+  hash?: AddressHash,
+  strKey?: DecodedAddress["strKey"],
+): boolean {
   return (
     (address.hash === undefined || address.hash === hash) &&
+    address.strKey === strKey &&
     address.tokens === undefined &&
     address.version === undefined &&
     address.signature === undefined &&
