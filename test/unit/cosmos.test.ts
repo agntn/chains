@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   Celestia,
+  ChainsError,
+  Cosmos,
   CosmosSDK,
   InvalidAddressError,
   InvalidTxidError,
   Osmosis,
   create,
+  encodeAddress,
   getChain,
   identify,
+  register,
 } from "../../src/index.ts";
 import { validateChainAddress, validateChainTxid } from "../../src/tool-operations.ts";
 
@@ -16,12 +20,14 @@ const derived = "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4";
 
 /* Sender of a MsgSend at height 34026315, read through rest.cosmos.directory on 2026-11-24. */
 const sender = "cosmos1f7qvypfaee56km5rp8lvay4f0saq9xn4neeq4p";
+const senderHex = "4f80c2053dce69ab6e8309fece92a97c3a029a75";
 
 /* The Hub's fee_collector module account, 20 bytes cut from SHA-256 of its name. */
 const feeCollector = "cosmos17xpfvakm2amg962yls6f84z3kell8c5lserqta";
 
 /* A CosmWasm contract under code 1, 32 bytes, from the same REST endpoint. */
 const contract = "cosmos1cp28gxjul0eht3axzdd5npxq7zqzy07r9y36rnsdf3r4s2g6d8hszw5k3s";
+const contractHex = "c054741a5cfbf375c7a6135b4984c0f080223fc32923a1ce0d4c4758291a69ef";
 
 /* The validator operator of MsgDelegate 74573FF8… at height 34026314. */
 const validator = "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee";
@@ -53,8 +59,11 @@ describe("Cosmos SDK accounts", () => {
       expect(chain).toBeInstanceOf(chainClass);
       expect(chain).toBeInstanceOf(CosmosSDK);
       expect(chain).toMatchObject({ key, symbol, type: "cosmos", caip2, bip44: 118 });
+      expect(encodeAddress(symbol, cosmos.decodeAddress(sender))).toBe(account);
+      expect(encodeAddress(symbol, cosmos.decodeAddress(contract))).toBe(long);
       for (const address of [account, long, account.toUpperCase()]) {
-        expect(chain.decodeAddress(address)).toEqual({ kind: "account" });
+        const payload = address === long ? contractHex : senderHex;
+        expect(chain.decodeAddress(address)).toEqual({ kind: "account", payload });
         expect(identify(address).matches.map((match) => match.key)).toEqual([key]);
       }
       expect(() => chain.assertAddress(sender)).toThrow(InvalidAddressError);
@@ -65,6 +74,56 @@ describe("Cosmos SDK accounts", () => {
       expect(() => chain.assertTxid("0x" + "ab".repeat(32))).toThrow(InvalidTxidError);
     },
   );
+});
+
+describe("Cosmos SDK encoding", () => {
+  it.each([
+    [sender, senderHex],
+    [contract, contractHex],
+    ["cosmos1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a", "00".repeat(20)],
+  ])("keeps every byte of %s and writes lowercase Bech32", (address, payload) => {
+    const decoded = cosmos.decodeAddress(address.toUpperCase());
+    expect(decoded).toEqual({ kind: "account", payload });
+    expect(encodeAddress("atom", { ...decoded, payload: payload.toUpperCase() })).toBe(address);
+  });
+
+  it.each([
+    { payload: undefined },
+    { payload: "00".repeat(19) },
+    { payload: "00".repeat(21) },
+    { payload: "00".repeat(31) },
+    { payload: "00".repeat(33) },
+    { payload: `0x${senderHex.slice(2)}` },
+    { payload: `${senderHex.slice(1)}z` },
+    { kind: "p2pkh" },
+    { hash: "hash160" },
+    { strKey: "G" },
+    { version: 0 },
+  ] as const)("refuses incompatible account data %j", (extra) => {
+    expect(() => encodeAddress("atom", { kind: "account", payload: senderHex, ...extra })).toThrow(
+      ChainsError,
+    );
+  });
+
+  it("respects a custom validator in both directions", () => {
+    class Custom extends Cosmos {
+      override assertAddress(address: string): string {
+        if (address !== "custom") throw new InvalidAddressError(this.key, address);
+        return address;
+      }
+    }
+    register(Custom);
+    try {
+      const chain = create("cosmos");
+      expect(chain.decodeAddress("custom")).toEqual({ kind: "account" });
+      expect(() => chain.decodeAddress(sender)).toThrow(InvalidAddressError);
+      expect(() => encodeAddress("atom", cosmos.decodeAddress(sender))).toThrow(
+        InvalidAddressError,
+      );
+    } finally {
+      register(Cosmos);
+    }
+  });
 });
 
 describe("Cosmos Hub address validation", () => {
@@ -94,12 +153,19 @@ describe("Cosmos Hub address validation", () => {
     [sender.slice(0, -1) + "q", "the Bech32 checksum does not hold, so a character is wrong"],
     ["C" + sender.slice(1), "upper and lower case mixed, which Bech32 forbids"],
     [
+      "cosmos1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp8r8ng8",
+      "digits that do not pack into whole bytes with zero padding; the Bech32 checksum does not hold, so a character is wrong",
+    ],
+    [
       "cosmos1" + "q".repeat(59),
       "59 characters after cosmos1, more than the 58 this format writes",
     ],
   ])("says why %s fails", (address, reason) => {
     expect(() => cosmos.assertAddress(address)).toThrow(InvalidAddressError);
     expect(() => cosmos.assertAddress(address)).toThrow(
+      expect.objectContaining({ chain: "cosmos", reason }),
+    );
+    expect(() => cosmos.decodeAddress(address)).toThrow(
       expect.objectContaining({ chain: "cosmos", reason }),
     );
   });
@@ -111,8 +177,11 @@ describe("Cosmos Hub address validation", () => {
     expect(validateChainAddress("cosmos", derived).details.valid).toBe(true);
   });
 
-  it("reads an address back as an account", () => {
-    expect(cosmos.decodeAddress(contract)).toEqual({ kind: "account" });
+  it("keeps the payload in validation details, not the printed address", () => {
+    const result = validateChainAddress("atom", contract);
+    expect(result.details.decoded).toEqual({ kind: "account", payload: contractHex });
+    expect(result.content[0]?.text).toContain(contract);
+    expect(result.content[0]?.text).not.toContain(contractHex);
   });
 });
 
