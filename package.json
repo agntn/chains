@@ -16,7 +16,8 @@
   "files": [
     "dist",
     "extensions/pi",
-    "extensions/omp"
+    "extensions/omp",
+    "skills"
   ],
   "type": "module",
   "sideEffects": [
@@ -94,6 +95,9 @@
   "pi": {
     "extensions": [
       "./extensions/pi/chains.ts"
+    ],
+    "skills": [
+      "./skills"
     ],
     "image": "https://chains.agntn.dev/image.png"
   }
