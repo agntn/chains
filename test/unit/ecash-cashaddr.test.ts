@@ -1,3 +1,4 @@
+import { cashaddr } from "@agntn/encodings/cashaddr";
 import { describe, expect, it } from "vite-plus/test";
 import { Ecash, InvalidAddressError, identify } from "../../src/index.ts";
 
@@ -47,6 +48,15 @@ const ecash = new Ecash();
 const bare = (address: string) => address.slice(address.indexOf(":") + 1);
 
 describe("eCash CashAddr validation", () => {
+  it("rejects a 32-byte script hash even with an eCash checksum", () => {
+    const bytes = new Uint8Array(33);
+    bytes[0] = 0x0b;
+    const address = cashaddr.encode("ecash", bytes);
+    for (const candidate of [address, bare(address)]) {
+      expect(() => ecash.decodeAddress(candidate)).toThrow(InvalidAddressError);
+    }
+  });
+
   it.each(valid)("accepts the spec vector %s prefixed, bare and uppercase", (address) => {
     const payload = bare(address);
     for (const candidate of [address, payload, address.toUpperCase(), payload.toUpperCase()]) {
